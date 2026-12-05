@@ -48,7 +48,10 @@ function formatBytesToDisplay(bytes: number): string {
   return `${mb.toFixed(1)} MB`;
 }
 
-function formatExpiryCountdown(expiryMs: number): {
+function formatExpiryCountdown(
+  expiryMs: number,
+  nowMs: number
+): {
   daysRemaining: number;
   countdownText: string;
   formattedDate: string;
@@ -61,7 +64,7 @@ function formatExpiryCountdown(expiryMs: number): {
     };
   }
 
-  const diffMs = expiryMs - Date.now();
+  const diffMs = expiryMs - nowMs;
   const daysRemaining = Math.ceil(diffMs / MS_PER_DAY);
   const formattedDate = new Date(expiryMs).toLocaleDateString("en-US", {
     year: "numeric",
@@ -108,7 +111,7 @@ export default function SubscriptionCard({
       : toMillis(subscription.expiresAt);
 
   const { daysRemaining, countdownText, formattedDate } =
-    formatExpiryCountdown(expiryMs);
+    formatExpiryCountdown(expiryMs, nowMs);
 
   const isDisabled =
     subscription.status === "disabled" || (live ? !live.enabled : false);
@@ -320,8 +323,9 @@ export default function SubscriptionCard({
                 sx={{
                   p: 2,
                   borderRadius: 2.5,
-                  bgcolor: "rgba(9, 13, 22, 0.6)",
-                  border: "1px solid rgba(148, 163, 184, 0.14)",
+                  bgcolor: "background.default",
+                  border: "1px solid",
+                  borderColor: "divider",
                   height: "100%",
                   display: "flex",
                   flexDirection: "column",

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -16,12 +16,17 @@ import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
 import Stack from "@mui/material/Stack";
 import Toolbar from "@mui/material/Toolbar";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import AdminPanelSettingsRoundedIcon from "@mui/icons-material/AdminPanelSettingsRounded";
+import DashboardRoundedIcon from "@mui/icons-material/DashboardRounded";
 import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
+import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import BinkoLogo from "@/components/BinkoLogo";
 import ThemeToggle from "@/components/ThemeToggle";
+import { useAuth } from "@/context/AuthContext";
 
 const NAV_LINKS = [
   { label: "Home", href: "/" },
@@ -31,10 +36,18 @@ const NAV_LINKS = [
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, loading, isAdmin, logout } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const toggleDrawer = (open: boolean) => () => {
     setDrawerOpen(open);
+  };
+
+  const handleLogout = async () => {
+    setDrawerOpen(false);
+    await logout();
+    router.push("/");
   };
 
   return (
@@ -120,18 +133,67 @@ export default function Navbar() {
                 );
               })}
 
-              <Box sx={{ pl: 1, display: "flex", alignItems: "center", gap: 1 }}>
+              <Box
+                sx={{ pl: 1, display: "flex", alignItems: "center", gap: 1 }}
+              >
                 <ThemeToggle />
-                <Button
-                  component={Link}
-                  href="/dashboard"
-                  variant="contained"
-                  color="primary"
-                  startIcon={<LoginRoundedIcon fontSize="small" />}
-                  sx={{ py: 0.9, px: 2.25 }}
-                >
-                  Dashboard / Login
-                </Button>
+
+                {!loading && isAdmin && (
+                  <Button
+                    component={Link}
+                    href="/admin"
+                    variant="outlined"
+                    color="secondary"
+                    startIcon={<AdminPanelSettingsRoundedIcon fontSize="small" />}
+                    sx={{ py: 0.85, px: 1.75 }}
+                  >
+                    Admin
+                  </Button>
+                )}
+
+                {loading || user ? (
+                  <>
+                    <Button
+                      component={Link}
+                      href="/dashboard"
+                      variant="contained"
+                      color="primary"
+                      startIcon={<DashboardRoundedIcon fontSize="small" />}
+                      sx={{ py: 0.9, px: 2.25 }}
+                    >
+                      Dashboard
+                    </Button>
+                    {!loading && user && (
+                      <Tooltip title="Sign out">
+                        <IconButton
+                          onClick={handleLogout}
+                          aria-label="Sign out"
+                          sx={{
+                            color: "text.secondary",
+                            border: "1px solid",
+                            borderColor: "divider",
+                            borderRadius: 2,
+                            width: 38,
+                            height: 38,
+                          }}
+                        >
+                          <LogoutRoundedIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                  </>
+                ) : (
+                  <Button
+                    component={Link}
+                    href="/login"
+                    variant="contained"
+                    color="primary"
+                    startIcon={<LoginRoundedIcon fontSize="small" />}
+                    sx={{ py: 0.9, px: 2.25 }}
+                  >
+                    Sign In
+                  </Button>
+                )}
               </Box>
             </Stack>
 
@@ -240,19 +302,59 @@ export default function Navbar() {
           })}
         </List>
 
-        <Box sx={{ px: 2.5, pt: 1 }}>
-          <Button
-            component={Link}
-            href="/dashboard"
-            variant="contained"
-            color="primary"
-            fullWidth
-            startIcon={<LoginRoundedIcon fontSize="small" />}
-            onClick={toggleDrawer(false)}
-          >
-            Dashboard / Login
-          </Button>
-        </Box>
+        <Stack spacing={1.25} sx={{ px: 2.5, pt: 1 }}>
+          {!loading && isAdmin && (
+            <Button
+              component={Link}
+              href="/admin"
+              variant="outlined"
+              color="secondary"
+              fullWidth
+              startIcon={<AdminPanelSettingsRoundedIcon fontSize="small" />}
+              onClick={toggleDrawer(false)}
+            >
+              Admin Console
+            </Button>
+          )}
+          {loading || user ? (
+            <>
+              <Button
+                component={Link}
+                href="/dashboard"
+                variant="contained"
+                color="primary"
+                fullWidth
+                startIcon={<DashboardRoundedIcon fontSize="small" />}
+                onClick={toggleDrawer(false)}
+              >
+                Dashboard
+              </Button>
+              {!loading && user && (
+                <Button
+                  variant="outlined"
+                  color="inherit"
+                  fullWidth
+                  startIcon={<LogoutRoundedIcon fontSize="small" />}
+                  onClick={handleLogout}
+                >
+                  Sign Out
+                </Button>
+              )}
+            </>
+          ) : (
+            <Button
+              component={Link}
+              href="/login"
+              variant="contained"
+              color="primary"
+              fullWidth
+              startIcon={<LoginRoundedIcon fontSize="small" />}
+              onClick={toggleDrawer(false)}
+            >
+              Sign In
+            </Button>
+          )}
+        </Stack>
       </Drawer>
     </>
   );

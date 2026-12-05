@@ -1,7 +1,7 @@
 export type UserRole = "user" | "admin";
 
 export type OrderType = "new" | "renewal";
-export type OrderStatus = "pending" | "approved" | "rejected";
+export type OrderStatus = "pending" | "processing" | "approved" | "rejected";
 export type SubscriptionStatus = "active" | "expired" | "disabled";
 
 /**
@@ -27,10 +27,17 @@ export interface UserProfile {
   createdAt: FirestoreTimestamp;
 }
 
+export type CarrierName = "SLT" | "Airtel" | "Dialog" | "Hutch" | "Mobitel";
+
 export interface VpnPackage {
   id: string;
   name: string;
   description: string;
+  carrier?: CarrierName;
+  badge?: string;
+  serverLabel?: string;
+  p2pRestricted?: boolean;
+  highlights?: string[];
   priceLkr: number;
   /** 0 indicates unlimited data */
   gbLimit: number;

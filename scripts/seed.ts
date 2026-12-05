@@ -1,7 +1,8 @@
 import dotenv from "dotenv";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import type { BankDetails, VpnPackage } from "../src/types";
+import { DEFAULT_CARRIER_PACKAGES } from "../src/lib/catalog";
+import type { BankDetails } from "../src/types";
 
 dotenv.config({ path: ".env.local" });
 dotenv.config();
@@ -30,70 +31,23 @@ function initAdminFirestore() {
   return getFirestore();
 }
 
-const STARTER_PACKAGES: Array<Omit<VpnPackage, "id"> & { id: string }> = [
-  {
-    id: "starter-50gb",
-    name: "Starter 50GB",
-    description: "Reliable everyday privacy for browsing, messaging, and light streaming.",
-    priceLkr: 750,
-    gbLimit: 50,
-    durationDays: 30,
-    deviceLimit: 2,
-    inboundIds: [1],
-    active: true,
-    popular: false,
-    sortOrder: 1,
-  },
-  {
-    id: "pro-150gb",
-    name: "Pro 150GB",
-    description: "High-speed low-latency routing for HD streaming, remote work, and gaming.",
-    priceLkr: 1450,
-    gbLimit: 150,
-    durationDays: 30,
-    deviceLimit: 4,
-    inboundIds: [1],
-    active: true,
-    popular: true,
-    sortOrder: 2,
-  },
-  {
-    id: "power-300gb",
-    name: "Power 300GB",
-    description: "Heavy-duty bandwidth for 4K streaming, large downloads, and multi-device households.",
-    priceLkr: 2450,
-    gbLimit: 300,
-    durationDays: 30,
-    deviceLimit: 6,
-    inboundIds: [1],
-    active: true,
-    popular: false,
-    sortOrder: 3,
-  },
-];
-
 const PLACEHOLDER_BANK_DETAILS: BankDetails = {
-  bankName: "Commercial Bank of Ceylon",
+  bankName: "Sampath Bank",
   accountName: "Binko Digital Services",
-  accountNumber: "8001234567",
+  accountNumber: "102655299527",
   branch: "Colombo Main Branch",
   instructions:
-    "Transfer the exact package amount in LKR, include your registered email or order reference in the bank remarks, and upload a clear photo or PDF of the receipt.",
+    "Put ONLY the 6-character transfer remark code in your bank transfer remark so we can verify your payment faster, then upload your receipt screenshot or PDF.",
 };
 
 async function seed() {
   const db = initAdminFirestore();
 
-  console.log("Seeding starter VPN packages...");
-  for (const pkg of STARTER_PACKAGES) {
+  console.log("Seeding Binko ISP packages (excluding Sri Lankan IP)...");
+  for (const pkg of DEFAULT_CARRIER_PACKAGES) {
     const ref = db.collection("packages").doc(pkg.id);
-    const existing = await ref.get();
-    if (!existing.exists) {
-      await ref.set(pkg);
-      console.log(`  + Created package: ${pkg.name} (${pkg.id})`);
-    } else {
-      console.log(`  = Skipped existing package: ${pkg.id}`);
-    }
+    await ref.set(pkg, { merge: true });
+    console.log(`  + Synced package: ${pkg.name} (${pkg.id})`);
   }
 
   console.log("Seeding bank transfer details...");

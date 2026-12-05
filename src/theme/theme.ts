@@ -174,6 +174,20 @@ const theme = createTheme({
         },
       },
     },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        input: {
+          "&:-webkit-autofill, &:-webkit-autofill:hover, &:-webkit-autofill:focus": {
+            WebkitBoxShadow:
+              "0 0 0 100px var(--mui-palette-background-paper) inset",
+            WebkitTextFillColor: "var(--mui-palette-text-primary)",
+            caretColor: "var(--mui-palette-text-primary)",
+            borderRadius: "inherit",
+            transition: "background-color 5000s ease-in-out 0s",
+          },
+        },
+      },
+    },
   },
 });
 

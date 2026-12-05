@@ -12,7 +12,7 @@ interface ThemeProviderProps {
 
 export default function ThemeProvider({ children }: ThemeProviderProps) {
   return (
-    <AppRouterCacheProvider options={{ enableCssLayer: true }}>
+    <AppRouterCacheProvider>
       <MuiThemeProvider theme={theme} defaultMode="dark">
         <CssBaseline />
         {children}

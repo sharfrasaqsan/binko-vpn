@@ -1,13 +1,16 @@
 import "server-only";
 
 import { cacheLife } from "next/cache";
+import { DEFAULT_CARRIER_PACKAGES } from "@/lib/catalog";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type { VpnPackage } from "@/types";
 
+const FIRESTORE_TIMEOUT_MS = 5_000;
+
 /**
  * Fetches active VPN packages from Firestore ordered by `sortOrder`.
- * Cached via Next.js Cache Components (`"use cache"`) for fast FCP and SEO.
- * Returns an empty array if Firebase Admin is not configured or unreachable.
+ * Excludes any Sri Lankan IP packages and falls back to DEFAULT_CARRIER_PACKAGES
+ * if Firestore is not yet seeded or times out.
  */
 export async function getActivePackages(): Promise<VpnPackage[]> {
   "use cache";
@@ -15,19 +18,34 @@ export async function getActivePackages(): Promise<VpnPackage[]> {
 
   try {
     const db = getAdminDb();
-    const snapshot = await db
+    const queryPromise = db
       .collection("packages")
       .where("active", "==", true)
       .get();
 
-    const packages: VpnPackage[] = snapshot.docs.map((doc) => ({
-      ...(doc.data() as Omit<VpnPackage, "id">),
-      id: doc.id,
-    }));
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(
+        () => reject(new Error("Firestore packages query timed out")),
+        FIRESTORE_TIMEOUT_MS
+      );
+    });
+
+    const snapshot = await Promise.race([queryPromise, timeoutPromise]);
+
+    const packages: VpnPackage[] = snapshot.docs
+      .map((doc) => ({
+        ...(doc.data() as Omit<VpnPackage, "id">),
+        id: doc.id,
+      }))
+      .filter((pkg) => !pkg.name.toLowerCase().includes("sri lankan ip"));
+
+    if (packages.length === 0) {
+      return DEFAULT_CARRIER_PACKAGES;
+    }
 
     packages.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
     return packages;
   } catch {
-    return [];
+    return DEFAULT_CARRIER_PACKAGES;
   }
 }

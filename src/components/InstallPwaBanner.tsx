@@ -115,9 +115,8 @@ export default function InstallPwaBanner() {
         elevation={8}
         sx={{
           p: 2,
-          bgcolor: "rgba(17, 24, 39, 0.94)",
-          backdropFilter: "blur(14px)",
-          border: "1px solid rgba(56, 189, 248, 0.28)",
+          bgcolor: "background.paper",
+          border: "1px solid rgba(56, 189, 248, 0.35)",
           borderRadius: 3,
         }}
       >

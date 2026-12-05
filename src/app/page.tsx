@@ -14,7 +14,7 @@ import QueryStatsRoundedIcon from "@mui/icons-material/QueryStatsRounded";
 import ShieldRoundedIcon from "@mui/icons-material/ShieldRounded";
 import VpnLockRoundedIcon from "@mui/icons-material/VpnLockRounded";
 import FaqAccordion from "@/components/FaqAccordion";
-import PackageGrid from "@/components/PackageGrid";
+import PackageStore from "@/components/PackageStore";
 import { getActivePackages } from "@/lib/data/packages";
 
 const FEATURES = [
@@ -60,7 +60,7 @@ export default async function HomePage() {
   const lowestPrice =
     packages.length > 0
       ? Math.min(...packages.map((p) => p.priceLkr))
-      : 750;
+      : 200;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -317,7 +317,7 @@ export default async function HomePage() {
             </Typography>
           </Stack>
 
-          <PackageGrid packages={packages} />
+          <PackageStore packages={packages} />
         </Container>
       </Box>
 

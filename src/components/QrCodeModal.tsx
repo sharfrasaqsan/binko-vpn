@@ -57,8 +57,9 @@ export default function QrCodeModal({
             size="small"
             fullWidth
             sx={{
-              bgcolor: "#090D16",
-              border: "1px solid rgba(148, 163, 184, 0.18)",
+              bgcolor: "background.default",
+              border: "1px solid",
+              borderColor: "divider",
               borderRadius: 2,
               p: 0.5,
               "& .MuiToggleButton-root": {

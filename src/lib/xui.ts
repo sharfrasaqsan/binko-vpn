@@ -248,13 +248,28 @@ export async function getXuiClientTraffic(
     { method: "GET" }
   );
 
-  const item: RawClientTraffic = Array.isArray(raw) ? raw[0] ?? {} : raw ?? {};
-  const upBytes = typeof item.up === "number" ? item.up : 0;
-  const downBytes = typeof item.down === "number" ? item.down : 0;
+  const items: RawClientTraffic[] = Array.isArray(raw)
+    ? raw
+    : raw
+    ? [raw]
+    : [];
+
+  const upBytes = items.reduce(
+    (sum, entry) => sum + (typeof entry.up === "number" ? entry.up : 0),
+    0
+  );
+  const downBytes = items.reduce(
+    (sum, entry) => sum + (typeof entry.down === "number" ? entry.down : 0),
+    0
+  );
   const usedBytes = upBytes + downBytes;
-  const totalBytes = typeof item.total === "number" ? item.total : 0;
-  const expiryTime = typeof item.expiryTime === "number" ? item.expiryTime : 0;
-  const enabled = typeof item.enable === "boolean" ? item.enable : true;
+
+  const first = items[0] ?? {};
+  const totalBytes = typeof first.total === "number" ? first.total : 0;
+  const expiryTime =
+    typeof first.expiryTime === "number" ? first.expiryTime : 0;
+  const enabled =
+    items.length > 0 ? items.some((entry) => entry.enable !== false) : true;
 
   const usedGB = Number((usedBytes / BYTES_PER_GB).toFixed(2));
   const totalGB =

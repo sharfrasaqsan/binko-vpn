@@ -4,7 +4,7 @@ import Alert from "@mui/material/Alert";
 import Container from "@mui/material/Container";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import PackageGrid from "@/components/PackageGrid";
+import PackageStore from "@/components/PackageStore";
 import { getActivePackages } from "@/lib/data/packages";
 import type { VpnPackage } from "@/types";
 
@@ -36,7 +36,7 @@ async function PricingPackagesSection({
           VPN link.
         </Alert>
       )}
-      <PackageGrid packages={packages} renewSubscriptionId={renewId} />
+      <PackageStore packages={packages} renewSubscriptionId={renewId} />
     </>
   );
 }
@@ -76,7 +76,7 @@ export default async function PricingPage({
         </Typography>
       </Stack>
 
-      <Suspense fallback={<PackageGrid packages={packages} />}>
+      <Suspense fallback={<PackageStore packages={packages} />}>
         <PricingPackagesSection
           packages={packages}
           searchParams={searchParams}

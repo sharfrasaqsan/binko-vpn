@@ -121,6 +121,7 @@ export default function RegisterForm() {
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 disabled={submitting}
+                slotProps={{ inputLabel: { shrink: true } }}
               />
 
               <TextField
@@ -132,6 +133,7 @@ export default function RegisterForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={submitting}
+                slotProps={{ inputLabel: { shrink: true } }}
               />
 
               <TextField
@@ -143,6 +145,7 @@ export default function RegisterForm() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 disabled={submitting}
+                slotProps={{ inputLabel: { shrink: true } }}
               />
 
               <TextField
@@ -155,6 +158,7 @@ export default function RegisterForm() {
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={submitting}
                 slotProps={{
+                  inputLabel: { shrink: true },
                   input: {
                     endAdornment: (
                       <InputAdornment position="end">
@@ -185,6 +189,7 @@ export default function RegisterForm() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 disabled={submitting}
+                slotProps={{ inputLabel: { shrink: true } }}
               />
 
               <Button

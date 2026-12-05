@@ -25,8 +25,8 @@ export default function AdminRoute({ children }: AdminRouteProps) {
 
   useEffect(() => {
     if (!loading && !user) {
-      const redirect = encodeURIComponent(pathname || "/admin");
-      router.replace(`/login?redirect=${redirect}`);
+      const next = encodeURIComponent(pathname || "/admin");
+      router.replace(`/login?next=${next}`);
     }
   }, [loading, user, router, pathname]);
 

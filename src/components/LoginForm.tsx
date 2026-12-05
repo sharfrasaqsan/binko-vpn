@@ -159,6 +159,7 @@ export default function LoginForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={submitting}
+                slotProps={{ inputLabel: { shrink: true } }}
               />
 
               <TextField
@@ -171,6 +172,7 @@ export default function LoginForm() {
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={submitting}
                 slotProps={{
+                  inputLabel: { shrink: true },
                   input: {
                     endAdornment: (
                       <InputAdornment position="end">

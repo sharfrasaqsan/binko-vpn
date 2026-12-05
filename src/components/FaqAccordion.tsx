@@ -38,8 +38,9 @@ export default function FaqAccordion() {
           key={faq.question}
           disableGutters
           sx={{
-            bgcolor: "#111827",
-            border: "1px solid rgba(148, 163, 184, 0.14)",
+            bgcolor: "background.paper",
+            border: "1px solid",
+            borderColor: "divider",
             borderRadius: "12px !important",
             "&:before": { display: "none" },
             overflow: "hidden",

@@ -1,4 +1,4 @@
-const CACHE_NAME = "binko-shell-v1";
+const CACHE_NAME = "binko-shell-v2";
 const APP_SHELL_ASSETS = [
   "/icons/icon-192.svg",
   "/icons/icon-512.svg",
@@ -39,6 +39,16 @@ function isNetworkOnly(url) {
 
 function isStaticShellAsset(url) {
   if (url.origin !== self.location.origin) {
+    return false;
+  }
+
+  // Never cache local development chunks so HMR/dev builds are never stale
+  if (
+    url.hostname === "localhost" ||
+    url.hostname === "127.0.0.1" ||
+    url.pathname.includes("webpack") ||
+    url.pathname.includes("turbopack")
+  ) {
     return false;
   }
 

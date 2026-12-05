@@ -18,8 +18,8 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   useEffect(() => {
     if (!loading && !user) {
-      const redirect = encodeURIComponent(pathname || "/dashboard");
-      router.replace(`/login?redirect=${redirect}`);
+      const next = encodeURIComponent(pathname || "/dashboard");
+      router.replace(`/login?next=${next}`);
     }
   }, [loading, user, router, pathname]);
 

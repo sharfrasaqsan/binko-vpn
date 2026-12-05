@@ -13,15 +13,8 @@ import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import SendRoundedIcon from "@mui/icons-material/SendRounded";
 import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 
-const WHATSAPP_URL =
-  process.env.NEXT_PUBLIC_WHATSAPP_URL !== undefined
-    ? process.env.NEXT_PUBLIC_WHATSAPP_URL
-    : "https://wa.me/94770000000";
-
-const TELEGRAM_URL =
-  process.env.NEXT_PUBLIC_TELEGRAM_URL !== undefined
-    ? process.env.NEXT_PUBLIC_TELEGRAM_URL
-    : "https://t.me/binkovpn";
+const WHATSAPP_URL = process.env.NEXT_PUBLIC_WHATSAPP_URL?.trim() || "";
+const TELEGRAM_URL = process.env.NEXT_PUBLIC_TELEGRAM_URL?.trim() || "";
 
 export default function SupportFab() {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
@@ -68,7 +61,7 @@ export default function SupportFab() {
           onClick={handleClick}
           sx={{
             background: "linear-gradient(135deg, #38BDF8 0%, #6366F1 100%)",
-            color: "#090D16",
+            color: "#FFFFFF",
             boxShadow: "0 10px 28px rgba(56, 189, 248, 0.3)",
             "&:hover": {
               background: "linear-gradient(135deg, #7DD3FC 0%, #818CF8 100%)",
@@ -90,8 +83,9 @@ export default function SupportFab() {
             sx: {
               mb: 1.5,
               minWidth: 210,
-              bgcolor: "#111827",
-              border: "1px solid rgba(56, 189, 248, 0.24)",
+              bgcolor: "background.paper",
+              border: "1px solid",
+              borderColor: "divider",
               borderRadius: 2.5,
             },
           },

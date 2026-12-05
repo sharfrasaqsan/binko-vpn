@@ -16,16 +16,16 @@ import Grid from "@mui/material/Grid";
 import IconButton from "@mui/material/IconButton";
 import Snackbar from "@mui/material/Snackbar";
 import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import AccountBalanceRoundedIcon from "@mui/icons-material/AccountBalanceRounded";
+import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
+import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import CloudUploadRoundedIcon from "@mui/icons-material/CloudUploadRounded";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import PictureAsPdfRoundedIcon from "@mui/icons-material/PictureAsPdfRounded";
-import ReceiptLongRoundedIcon from "@mui/icons-material/ReceiptLongRounded";
 import {
   collection,
   doc,
@@ -35,6 +35,11 @@ import {
 } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { useAuth } from "@/context/AuthContext";
+import {
+  DATA_TIERS,
+  DEFAULT_CARRIER_PACKAGES,
+  calculatePlanPrice,
+} from "@/lib/catalog";
 import { getFirebaseDb, getFirebaseStorage } from "@/lib/firebase/client";
 import type { BankDetails, VpnPackage } from "@/types";
 
@@ -45,6 +50,15 @@ const ALLOWED_MIME_TYPES = [
   "image/webp",
   "application/pdf",
 ];
+
+function generateRemarkCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 6; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
 
 function getFileExtension(file: File): string {
   switch (file.type) {
@@ -74,6 +88,12 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
   const renewSubId = searchParams.get("renew")?.trim() || undefined;
   const isRenewal = Boolean(renewSubId);
 
+  const gbParam = searchParams.get("gb");
+  const monthsParam = Number(searchParams.get("months") || "1");
+  const selectedMonths: 1 | 2 | 3 =
+    monthsParam === 2 || monthsParam === 3 ? monthsParam : 1;
+
+  const [remarkCode] = useState<string>(() => generateRemarkCode());
   const [pkg, setPkg] = useState<VpnPackage | null>(null);
   const [bankDetails, setBankDetails] = useState<BankDetails | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
@@ -82,25 +102,23 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [bankReference, setBankReference] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submittedOrderId, setSubmittedOrderId] = useState<string | null>(null);
-  const [copyToastOpen, setCopyToastOpen] = useState(false);
+  const [copyToast, setCopyToast] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Redirect unauthenticated users to /login?next=/checkout/[packageId]
   useEffect(() => {
     if (!authLoading && !user) {
-      const nextUrl = renewSubId
-        ? `/checkout/${packageId}?renew=${encodeURIComponent(renewSubId)}`
+      const qs = searchParams.toString();
+      const nextUrl = qs
+        ? `/checkout/${packageId}?${qs}`
         : `/checkout/${packageId}`;
       router.replace(`/login?next=${encodeURIComponent(nextUrl)}`);
     }
-  }, [authLoading, user, router, packageId, renewSubId]);
+  }, [authLoading, user, router, packageId, searchParams]);
 
-  // Load package and bank details from Firestore
   useEffect(() => {
     if (authLoading || !user) return;
 
@@ -115,26 +133,41 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
 
         if (!active) return;
 
-        if (!pkgSnap.exists()) {
+        let resolvedPkg: VpnPackage | null = null;
+        if (pkgSnap.exists()) {
+          resolvedPkg = {
+            ...(pkgSnap.data() as Omit<VpnPackage, "id">),
+            id: pkgSnap.id,
+          };
+        } else {
+          resolvedPkg =
+            DEFAULT_CARRIER_PACKAGES.find((p) => p.id === packageId) ?? null;
+        }
+
+        if (!resolvedPkg) {
           setLoadError("Selected VPN package was not found.");
           setDataLoading(false);
           return;
         }
 
-        const pkgData = {
-          ...(pkgSnap.data() as Omit<VpnPackage, "id">),
-          id: pkgSnap.id,
-        };
-
-        if (!pkgData.active) {
+        if (!resolvedPkg.active) {
           setLoadError("This package is currently unavailable.");
           setDataLoading(false);
           return;
         }
 
-        setPkg(pkgData);
+        setPkg(resolvedPkg);
         setBankDetails(
-          bankSnap.exists() ? (bankSnap.data() as BankDetails) : null
+          bankSnap.exists()
+            ? (bankSnap.data() as BankDetails)
+            : {
+                bankName: "Sampath Bank",
+                accountName: "Binko Digital Services",
+                accountNumber: "102655299527",
+                branch: "Colombo Main Branch",
+                instructions:
+                  "Put ONLY the 6-character transfer remark code in your bank transfer remark.",
+              }
         );
       } catch {
         if (active) {
@@ -153,7 +186,6 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
     };
   }, [authLoading, user, packageId]);
 
-  // Clean up object URL on unmount or file change
   useEffect(() => {
     return () => {
       if (previewUrl) {
@@ -161,6 +193,17 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
       }
     };
   }, [previewUrl]);
+
+  // Compute effective GB, days, and total LKR based on selected tier & months
+  const parsedGb =
+    gbParam !== null ? Number(gbParam) : pkg?.gbLimit ?? 100;
+  const matchedTier = DATA_TIERS.find((t) => t.gbLimit === parsedGb);
+  const monthlyPrice = matchedTier
+    ? matchedTier.priceLkr
+    : pkg?.priceLkr ?? 200;
+  const pricing = calculatePlanPrice(monthlyPrice, selectedMonths);
+  const effectiveGbLimit = parsedGb === 0 ? 0 : parsedGb * selectedMonths;
+  const effectiveDays = selectedMonths * 30;
 
   const handleSelectedFile = (candidate: File | null) => {
     setSubmitError(null);
@@ -201,11 +244,10 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
     }
   };
 
-  const handleCopyAccount = async () => {
-    if (!bankDetails?.accountNumber) return;
+  const copyText = async (value: string, label: string) => {
     try {
-      await navigator.clipboard.writeText(bankDetails.accountNumber);
-      setCopyToastOpen(true);
+      await navigator.clipboard.writeText(value);
+      setCopyToast(`${label} copied`);
     } catch {
       // Clipboard fallback ignored
     }
@@ -216,7 +258,7 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
     if (!user || !pkg) return;
 
     if (!file) {
-      setSubmitError("Please upload your bank transfer slip before submitting.");
+      setSubmitError("Please upload your payment receipt before placing the order.");
       return;
     }
 
@@ -243,16 +285,16 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
         packageId: pkg.id,
         packageSnapshot: {
           name: pkg.name,
-          priceLkr: pkg.priceLkr,
-          gbLimit: pkg.gbLimit,
-          durationDays: pkg.durationDays,
+          priceLkr: pricing.total,
+          gbLimit: effectiveGbLimit,
+          durationDays: effectiveDays,
           deviceLimit: pkg.deviceLimit,
           inboundIds: pkg.inboundIds,
         },
         orderType: isRenewal ? "renewal" : "new",
         ...(isRenewal && renewSubId ? { targetSubscriptionId: renewSubId } : {}),
-        amountLkr: pkg.priceLkr,
-        ...(bankReference.trim() ? { bankReference: bankReference.trim() } : {}),
+        amountLkr: pricing.total,
+        bankReference: remarkCode,
         slipUrl,
         slipStoragePath,
         status: "pending",
@@ -284,7 +326,7 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
       >
         <CircularProgress color="primary" size={36} />
         <Typography variant="body2" color="text.secondary">
-          Loading checkout...
+          Preparing payment details...
         </Typography>
       </Box>
     );
@@ -303,7 +345,7 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
             </Typography>
             <Link href="/pricing">
               <Button variant="contained" color="primary">
-                Back to Pricing
+                Back to Store
               </Button>
             </Link>
           </CardContent>
@@ -340,14 +382,14 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
               </Box>
 
               <Typography variant="h4" sx={{ fontWeight: 800 }}>
-                Payment Slip Submitted — Pending Verification
+                Order Placed — Pending Verification
               </Typography>
 
               <Typography variant="body1" color="text.secondary">
-                Your order (<strong>#{submittedOrderId.slice(0, 8)}</strong>)
-                for <strong>{pkg.name}</strong> has been received. Once our team
-                verifies your transfer, your VPN link will appear automatically
-                in your Dashboard.
+                Order <strong>#{submittedOrderId.slice(0, 8)}</strong> (Remark:{" "}
+                <strong>{remarkCode}</strong>) for <strong>{pkg.name}</strong>{" "}
+                has been submitted. Once verified, your VPN link will appear
+                automatically in your Dashboard.
               </Typography>
 
               <Stack
@@ -362,7 +404,7 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
                 </Link>
                 <Link href="/guide">
                   <Button variant="outlined" color="inherit" size="large">
-                    Read Setup Guide
+                    Setup Guide
                   </Button>
                 </Link>
               </Stack>
@@ -374,115 +416,86 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
   }
 
   return (
-    <Container maxWidth="md" sx={{ py: { xs: 6, md: 9 } }}>
-      <Stack spacing={1} sx={{ mb: 4 }}>
+    <Container maxWidth="md" sx={{ py: { xs: 5, md: 8 } }}>
+      <Stack spacing={1} sx={{ mb: 3 }}>
         <Typography
           variant="overline"
           sx={{ color: "primary.main", fontWeight: 700, letterSpacing: 1.5 }}
         >
-          BANK TRANSFER CHECKOUT
+          COMPLETE PAYMENT
         </Typography>
-        <Typography variant="h2" sx={{ fontSize: { xs: "1.85rem", md: "2.4rem" } }}>
-          Complete Your Order
+        <Typography variant="h2" sx={{ fontSize: { xs: "1.8rem", md: "2.35rem" } }}>
+          Bank Transfer Checkout
         </Typography>
       </Stack>
 
       <Grid container spacing={3}>
-        {/* Step 1: Order Summary */}
+        {/* Order Summary */}
         <Grid size={{ xs: 12, md: 5 }}>
-          <Card sx={{ height: "100%" }}>
+          <Card>
             <CardContent sx={{ p: 3 }}>
               <Stack
                 direction="row"
-                spacing={1.25}
-                sx={{ alignItems: "center", mb: 2 }}
+                sx={{
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  mb: 2,
+                }}
               >
-                <ReceiptLongRoundedIcon color="primary" />
-                <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                  1. Order Summary
+                <Typography variant="h6" sx={{ fontWeight: 800 }}>
+                  Order Summary
                 </Typography>
+                <Chip
+                  label={isRenewal ? "Renewal" : "New VPN"}
+                  size="small"
+                  color={isRenewal ? "secondary" : "primary"}
+                  variant="outlined"
+                />
               </Stack>
 
-              <Stack spacing={1.75}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                {pkg.name}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                {parsedGb === 0 ? "UNLIMITED GB" : `${parsedGb} GB/mo`} •{" "}
+                {selectedMonths} {selectedMonths === 1 ? "month" : "months"} (
+                {effectiveDays} days)
+              </Typography>
+
+              <Divider sx={{ my: 2 }} />
+
+              <Stack spacing={1}>
                 <Stack
                   direction="row"
                   sx={{ justifyContent: "space-between", alignItems: "center" }}
                 >
                   <Typography variant="body2" color="text.secondary">
-                    Order Type
+                    Total Data
                   </Typography>
-                  <Chip
-                    label={isRenewal ? "Renewal" : "New VPN Link"}
-                    size="small"
-                    color={isRenewal ? "secondary" : "primary"}
-                    variant="outlined"
-                  />
-                </Stack>
-
-                <Stack
-                  direction="row"
-                  sx={{ justifyContent: "space-between", alignItems: "center" }}
-                >
-                  <Typography variant="body2" color="text.secondary">
-                    Package
-                  </Typography>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    {pkg.name}
+                  <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                    {effectiveGbLimit === 0
+                      ? "Unlimited"
+                      : `${effectiveGbLimit} GB`}
                   </Typography>
                 </Stack>
 
                 <Stack
                   direction="row"
-                  sx={{ justifyContent: "space-between", alignItems: "center" }}
-                >
-                  <Typography variant="body2" color="text.secondary">
-                    Data Allowance
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {pkg.gbLimit === 0 ? "Unlimited" : `${pkg.gbLimit} GB`}
-                  </Typography>
-                </Stack>
-
-                <Stack
-                  direction="row"
-                  sx={{ justifyContent: "space-between", alignItems: "center" }}
-                >
-                  <Typography variant="body2" color="text.secondary">
-                    Validity
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {pkg.durationDays} Days
-                  </Typography>
-                </Stack>
-
-                <Stack
-                  direction="row"
-                  sx={{ justifyContent: "space-between", alignItems: "center" }}
-                >
-                  <Typography variant="body2" color="text.secondary">
-                    Device Limit
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {pkg.deviceLimit}{" "}
-                    {pkg.deviceLimit === 1 ? "Device" : "Devices"}
-                  </Typography>
-                </Stack>
-
-                <Divider sx={{ my: 1 }} />
-
-                <Stack
-                  direction="row"
-                  sx={{ justifyContent: "space-between", alignItems: "baseline" }}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "baseline",
+                    pt: 1,
+                  }}
                 >
                   <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                    Total Due
+                    Total
                   </Typography>
                   <Typography
-                    variant="h5"
+                    variant="h4"
                     color="primary.main"
                     sx={{ fontWeight: 800 }}
                   >
-                    LKR {pkg.priceLkr.toLocaleString("en-US")}
+                    {pricing.total} LKR
                   </Typography>
                 </Stack>
               </Stack>
@@ -490,108 +503,173 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
           </Card>
         </Grid>
 
-        {/* Steps 2 & 3: Bank Details + Slip Upload */}
+        {/* Steps 1, 2 & Proof Upload */}
         <Grid size={{ xs: 12, md: 7 }}>
-          <Stack spacing={3}>
-            {/* Step 2: Bank Transfer Details */}
-            <Card>
-              <CardContent sx={{ p: 3 }}>
+          <Stack spacing={2.5}>
+            {/* Step 1: Transfer Remark Code */}
+            <Card
+              sx={{
+                borderColor: "rgba(245, 158, 11, 0.45)",
+                bgcolor: "rgba(245, 158, 11, 0.06)",
+              }}
+            >
+              <CardContent sx={{ p: 2.75 }}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    color: "warning.main",
+                    fontWeight: 800,
+                    letterSpacing: 1,
+                    display: "block",
+                    mb: 1,
+                  }}
+                >
+                  STEP 1 • PUT THIS IN THE TRANSFER REMARK
+                </Typography>
+
                 <Stack
                   direction="row"
-                  spacing={1.25}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    mb: 1,
+                  }}
+                >
+                  <Typography
+                    variant="h4"
+                    sx={{ fontWeight: 800, letterSpacing: 2 }}
+                  >
+                    {remarkCode}
+                  </Typography>
+
+                  <Button
+                    variant="outlined"
+                    color="warning"
+                    size="small"
+                    startIcon={<ContentCopyRoundedIcon fontSize="small" />}
+                    onClick={() => void copyText(remarkCode, "Remark code")}
+                  >
+                    Copy
+                  </Button>
+                </Stack>
+
+                <Typography variant="caption" color="text.secondary">
+                  Only this code. Do not write &ldquo;vpn&rdquo; or anything
+                  else so we can match your payment fast.
+                </Typography>
+              </CardContent>
+            </Card>
+
+            {/* Step 2: Send to This Account */}
+            <Card>
+              <CardContent sx={{ p: 2.75 }}>
+                <Stack
+                  direction="row"
+                  spacing={1}
                   sx={{ alignItems: "center", mb: 2 }}
                 >
-                  <AccountBalanceRoundedIcon color="primary" />
-                  <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                    2. Bank Transfer Details
+                  <AccountBalanceRoundedIcon color="primary" fontSize="small" />
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ fontWeight: 800, letterSpacing: 1 }}
+                  >
+                    STEP 2 • SEND TO THIS ACCOUNT
                   </Typography>
                 </Stack>
 
-                {bankDetails ? (
+                {bankDetails && (
                   <Stack spacing={1.5}>
-                    <Grid container spacing={1.5}>
-                      <Grid size={{ xs: 12, sm: 6 }}>
-                        <Typography variant="caption" color="text.secondary">
-                          Bank Name
-                        </Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                          {bankDetails.bankName}
-                        </Typography>
-                      </Grid>
-                      <Grid size={{ xs: 12, sm: 6 }}>
-                        <Typography variant="caption" color="text.secondary">
-                          Branch
-                        </Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                          {bankDetails.branch}
-                        </Typography>
-                      </Grid>
-                      <Grid size={{ xs: 12, sm: 6 }}>
-                        <Typography variant="caption" color="text.secondary">
-                          Account Name
-                        </Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                          {bankDetails.accountName}
-                        </Typography>
-                      </Grid>
-                      <Grid size={{ xs: 12, sm: 6 }}>
-                        <Typography variant="caption" color="text.secondary">
-                          Account Number
+                    {[
+                      {
+                        label: "Bank",
+                        value: bankDetails.bankName,
+                      },
+                      {
+                        label: "Account name",
+                        value: bankDetails.accountName,
+                      },
+                      {
+                        label: "Account number",
+                        value: bankDetails.accountNumber,
+                        highlight: true,
+                      },
+                      {
+                        label: "Branch",
+                        value: bankDetails.branch || "Main Branch",
+                      },
+                      {
+                        label: "Amount to send",
+                        value: `${pricing.total} LKR`,
+                        copyValue: String(pricing.total),
+                        highlight: true,
+                      },
+                    ].map((row) => (
+                      <Stack
+                        key={row.label}
+                        direction="row"
+                        sx={{
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          py: 0.5,
+                          borderBottom: "1px solid",
+                          borderColor: "divider",
+                        }}
+                      >
+                        <Typography variant="body2" color="text.secondary">
+                          {row.label}
                         </Typography>
                         <Stack
                           direction="row"
-                          spacing={1}
+                          spacing={0.75}
                           sx={{ alignItems: "center" }}
                         >
                           <Typography
-                            variant="body1"
-                            color="primary.main"
-                            sx={{ fontWeight: 800, letterSpacing: 0.5 }}
+                            variant="body2"
+                            color={
+                              row.highlight ? "primary.main" : "text.primary"
+                            }
+                            sx={{ fontWeight: 700 }}
                           >
-                            {bankDetails.accountNumber}
+                            {row.value}
                           </Typography>
-                          <Tooltip title="Copy account number">
+                          <Tooltip title={`Copy ${row.label.toLowerCase()}`}>
                             <IconButton
                               size="small"
-                              onClick={handleCopyAccount}
-                              aria-label="Copy account number"
-                              sx={{ color: "primary.main" }}
+                              aria-label={`Copy ${row.label}`}
+                              onClick={() =>
+                                void copyText(
+                                  row.copyValue ?? row.value,
+                                  row.label
+                                )
+                              }
                             >
-                              <ContentCopyRoundedIcon fontSize="small" />
+                              <ContentCopyRoundedIcon sx={{ fontSize: 15 }} />
                             </IconButton>
                           </Tooltip>
                         </Stack>
-                      </Grid>
-                    </Grid>
-
-                    {bankDetails.instructions && (
-                      <Alert severity="info" sx={{ mt: 1 }}>
-                        {bankDetails.instructions}
-                      </Alert>
-                    )}
+                      </Stack>
+                    ))}
                   </Stack>
-                ) : (
-                  <Alert severity="warning">
-                    Bank details have not been configured yet. Please contact
-                    support via WhatsApp or Telegram.
-                  </Alert>
                 )}
               </CardContent>
             </Card>
 
-            {/* Step 3: Upload Payment Slip */}
+            {/* Step 3: Payment Proof Upload */}
             <Card>
-              <CardContent sx={{ p: 3 }}>
-                <Stack
-                  direction="row"
-                  spacing={1.25}
-                  sx={{ alignItems: "center", mb: 2 }}
+              <CardContent sx={{ p: 2.75 }}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{
+                    fontWeight: 800,
+                    letterSpacing: 1,
+                    display: "block",
+                    mb: 2,
+                  }}
                 >
-                  <CloudUploadRoundedIcon color="primary" />
-                  <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                    3. Upload Payment Slip
-                  </Typography>
-                </Stack>
+                  PAYMENT PROOF
+                </Typography>
 
                 {submitError && (
                   <Alert severity="error" sx={{ mb: 2 }}>
@@ -627,15 +705,13 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
                           );
                         }}
                         sx={{
-                          p: 4,
+                          p: 3.5,
                           borderRadius: 2.5,
                           border: "2px dashed",
-                          borderColor: isDragging
-                            ? "primary.main"
-                            : "rgba(148, 163, 184, 0.28)",
+                          borderColor: isDragging ? "primary.main" : "divider",
                           bgcolor: isDragging
                             ? "rgba(56, 189, 248, 0.08)"
-                            : "rgba(9, 13, 22, 0.55)",
+                            : "background.default",
                           textAlign: "center",
                           cursor: "pointer",
                           transition: "border-color 0.2s, background-color 0.2s",
@@ -646,13 +722,13 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
                         }}
                       >
                         <CloudUploadRoundedIcon
-                          sx={{ fontSize: 40, color: "primary.main", mb: 1 }}
+                          sx={{ fontSize: 36, color: "primary.main", mb: 1 }}
                         />
-                        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                          Drag &amp; drop receipt here, or click to browse
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                          Add your payment screenshot
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
-                          Supports JPG, PNG, WEBP, or PDF up to 5 MB
+                          PNG, JPG, WEBP or PDF up to 5 MB • tap to browse
                         </Typography>
                       </Box>
                     ) : (
@@ -661,7 +737,7 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
                           p: 2,
                           borderRadius: 2.5,
                           border: "1px solid rgba(56, 189, 248, 0.3)",
-                          bgcolor: "rgba(9, 13, 22, 0.65)",
+                          bgcolor: "background.default",
                         }}
                       >
                         <Stack
@@ -714,37 +790,38 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
                             alt="Payment slip preview"
                             sx={{
                               width: "100%",
-                              maxHeight: 260,
+                              maxHeight: 240,
                               objectFit: "contain",
                               borderRadius: 1.5,
-                              bgcolor: "#090D16",
+                              bgcolor: "background.paper",
                             }}
                           />
                         )}
                       </Box>
                     )}
 
-                    <TextField
-                      label="Bank Reference / Remarks (Optional)"
-                      placeholder="e.g., Transfer ref #123456 or your name"
-                      fullWidth
-                      value={bankReference}
-                      onChange={(e) => setBankReference(e.target.value)}
-                      disabled={submitting}
-                    />
-
-                    <Button
-                      type="submit"
-                      variant="contained"
-                      color="primary"
-                      size="large"
-                      fullWidth
-                      disabled={submitting || !file}
-                    >
-                      {submitting
-                        ? "Uploading & Submitting..."
-                        : "Submit Payment Slip"}
-                    </Button>
+                    <Stack direction="row" spacing={1.5}>
+                      <Link href="/pricing">
+                        <Button
+                          variant="outlined"
+                          color="inherit"
+                          startIcon={<ArrowBackRoundedIcon fontSize="small" />}
+                        >
+                          Back
+                        </Button>
+                      </Link>
+                      <Button
+                        type="submit"
+                        variant="contained"
+                        color="primary"
+                        size="large"
+                        fullWidth
+                        endIcon={<ArrowForwardRoundedIcon fontSize="small" />}
+                        disabled={submitting || !file}
+                      >
+                        {submitting ? "Placing order..." : "Place order"}
+                      </Button>
+                    </Stack>
                   </Stack>
                 </Box>
               </CardContent>
@@ -754,10 +831,10 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
       </Grid>
 
       <Snackbar
-        open={copyToastOpen}
+        open={Boolean(copyToast)}
         autoHideDuration={2500}
-        onClose={() => setCopyToastOpen(false)}
-        message="Account number copied to clipboard"
+        onClose={() => setCopyToast(null)}
+        message={copyToast ?? ""}
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
       />
     </Container>
