@@ -99,6 +99,7 @@ export default function SubscriptionCard({
   onCopy,
 }: SubscriptionCardProps) {
   const [qrOpen, setQrOpen] = useState(false);
+  const [nowMs] = useState(() => Date.now());
 
   const live = subscription.liveStats;
   const expiryMs =
@@ -113,7 +114,7 @@ export default function SubscriptionCard({
     subscription.status === "disabled" || (live ? !live.enabled : false);
   const isExpired =
     subscription.status === "expired" ||
-    (live ? live.isExpired : expiryMs > 0 && expiryMs < Date.now());
+    (live ? live.isExpired : expiryMs > 0 && expiryMs < nowMs);
 
   const totalGB = live ? live.totalGB : subscription.gbLimit;
   const usedGB = live ? live.usedGB : 0;

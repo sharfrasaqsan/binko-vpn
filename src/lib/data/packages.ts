@@ -1,13 +1,18 @@
 import "server-only";
 
+import { cacheLife } from "next/cache";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type { VpnPackage } from "@/types";
 
 /**
  * Fetches active VPN packages from Firestore ordered by `sortOrder`.
+ * Cached via Next.js Cache Components (`"use cache"`) for fast FCP and SEO.
  * Returns an empty array if Firebase Admin is not configured or unreachable.
  */
 export async function getActivePackages(): Promise<VpnPackage[]> {
+  "use cache";
+  cacheLife("minutes");
+
   try {
     const db = getAdminDb();
     const snapshot = await db

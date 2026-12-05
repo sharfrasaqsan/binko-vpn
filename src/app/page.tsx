@@ -182,8 +182,7 @@ export default async function HomePage() {
                 <Card
                   sx={{
                     height: "100%",
-                    bgcolor: "rgba(17, 24, 39, 0.72)",
-                    backdropFilter: "blur(10px)",
+                    bgcolor: "background.paper",
                   }}
                 >
                   <CardContent sx={{ textAlign: "center", py: 3 }}>
@@ -286,9 +285,9 @@ export default async function HomePage() {
         id="plans"
         sx={{
           py: { xs: 7, md: 10 },
-          borderTop: "1px solid rgba(148, 163, 184, 0.1)",
-          borderBottom: "1px solid rgba(148, 163, 184, 0.1)",
-          bgcolor: "rgba(17, 24, 39, 0.35)",
+          borderTop: "1px solid",
+          borderBottom: "1px solid",
+          borderColor: "divider",
         }}
       >
         <Container maxWidth="lg">

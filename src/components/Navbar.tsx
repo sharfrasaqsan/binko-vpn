@@ -21,6 +21,7 @@ import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
 import BinkoLogo from "@/components/BinkoLogo";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const NAV_LINKS = [
   { label: "Home", href: "/" },
@@ -42,10 +43,11 @@ export default function Navbar() {
         position="sticky"
         elevation={0}
         sx={{
-          bgcolor: "rgba(9, 13, 22, 0.78)",
-          backdropFilter: "blur(14px)",
-          borderBottom: "1px solid rgba(148, 163, 184, 0.14)",
+          bgcolor: "background.default",
+          borderBottom: "1px solid",
+          borderColor: "divider",
           backgroundImage: "none",
+          color: "text.primary",
         }}
       >
         <Container maxWidth="lg">
@@ -118,7 +120,8 @@ export default function Navbar() {
                 );
               })}
 
-              <Box sx={{ pl: 1 }}>
+              <Box sx={{ pl: 1, display: "flex", alignItems: "center", gap: 1 }}>
+                <ThemeToggle />
                 <Button
                   component={Link}
                   href="/dashboard"
@@ -132,19 +135,31 @@ export default function Navbar() {
               </Box>
             </Stack>
 
-            {/* Mobile Hamburger */}
-            <IconButton
-              aria-label="Open navigation menu"
-              onClick={toggleDrawer(true)}
+            {/* Mobile Controls */}
+            <Stack
+              direction="row"
+              spacing={1}
               sx={{
-                display: { xs: "inline-flex", md: "none" },
-                color: "text.primary",
-                border: "1px solid rgba(148, 163, 184, 0.18)",
-                borderRadius: 2,
+                alignItems: "center",
+                display: { xs: "flex", md: "none" },
               }}
             >
-              <MenuRoundedIcon />
-            </IconButton>
+              <ThemeToggle />
+              <IconButton
+                aria-label="Open navigation menu"
+                onClick={toggleDrawer(true)}
+                sx={{
+                  color: "text.primary",
+                  border: "1px solid",
+                  borderColor: "divider",
+                  borderRadius: 2,
+                  width: 38,
+                  height: 38,
+                }}
+              >
+                <MenuRoundedIcon />
+              </IconButton>
+            </Stack>
           </Toolbar>
         </Container>
       </AppBar>
@@ -158,8 +173,9 @@ export default function Navbar() {
           paper: {
             sx: {
               width: 280,
-              bgcolor: "#090D16",
-              borderLeft: "1px solid rgba(148, 163, 184, 0.14)",
+              bgcolor: "background.default",
+              borderLeft: "1px solid",
+              borderColor: "divider",
             },
           },
         }}

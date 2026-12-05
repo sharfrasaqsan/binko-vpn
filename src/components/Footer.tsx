@@ -12,8 +12,9 @@ export default function Footer() {
       component="footer"
       sx={{
         mt: "auto",
-        borderTop: "1px solid rgba(148, 163, 184, 0.14)",
-        bgcolor: "#090D16",
+        borderTop: "1px solid",
+        borderColor: "divider",
+        bgcolor: "background.default",
         py: { xs: 5, md: 6 },
       }}
     >

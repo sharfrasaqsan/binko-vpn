@@ -3,38 +3,78 @@
 import { createTheme } from "@mui/material/styles";
 
 const theme = createTheme({
-  cssVariables: true,
-  palette: {
-    mode: "dark",
-    primary: {
-      main: "#38BDF8",
-      light: "#7DD3FC",
-      dark: "#0284C7",
-      contrastText: "#090D16",
+  cssVariables: {
+    colorSchemeSelector: "class",
+  },
+  defaultColorScheme: "dark",
+  colorSchemes: {
+    dark: {
+      palette: {
+        primary: {
+          main: "#38BDF8",
+          light: "#7DD3FC",
+          dark: "#0284C7",
+          contrastText: "#090D16",
+        },
+        secondary: {
+          main: "#6366F1",
+          light: "#818CF8",
+          dark: "#4F46E5",
+          contrastText: "#F8FAFC",
+        },
+        background: {
+          default: "#090D16",
+          paper: "#111827",
+        },
+        text: {
+          primary: "#F8FAFC",
+          secondary: "#94A3B8",
+        },
+        divider: "rgba(148, 163, 184, 0.14)",
+        success: {
+          main: "#10B981",
+        },
+        warning: {
+          main: "#F59E0B",
+        },
+        error: {
+          main: "#EF4444",
+        },
+      },
     },
-    secondary: {
-      main: "#6366F1",
-      light: "#818CF8",
-      dark: "#4F46E5",
-      contrastText: "#F8FAFC",
-    },
-    background: {
-      default: "#090D16",
-      paper: "#111827",
-    },
-    text: {
-      primary: "#F8FAFC",
-      secondary: "#94A3B8",
-    },
-    divider: "rgba(148, 163, 184, 0.14)",
-    success: {
-      main: "#10B981",
-    },
-    warning: {
-      main: "#F59E0B",
-    },
-    error: {
-      main: "#EF4444",
+    light: {
+      palette: {
+        primary: {
+          main: "#0284C7",
+          light: "#38BDF8",
+          dark: "#0369A1",
+          contrastText: "#FFFFFF",
+        },
+        secondary: {
+          main: "#4F46E5",
+          light: "#6366F1",
+          dark: "#4338CA",
+          contrastText: "#FFFFFF",
+        },
+        background: {
+          default: "#F8FAFC",
+          paper: "#FFFFFF",
+        },
+        text: {
+          primary: "#0F172A",
+          secondary: "#475569",
+        },
+        divider: "rgba(15, 23, 42, 0.1)",
+        success: {
+          main: "#059669",
+        },
+        warning: {
+          main: "#D97706",
+        },
+        error: {
+          main: "#DC2626",
+        },
+      },
     },
   },
   typography: {
@@ -74,8 +114,6 @@ const theme = createTheme({
     MuiCssBaseline: {
       styleOverrides: {
         body: {
-          backgroundColor: "#090D16",
-          color: "#F8FAFC",
           minHeight: "100vh",
           display: "flex",
           flexDirection: "column",
@@ -95,18 +133,18 @@ const theme = createTheme({
         },
         contained: {
           "&.MuiButton-containedPrimary": {
-            background: "linear-gradient(135deg, #38BDF8 0%, #6366F1 100%)",
-            color: "#090D16",
+            background: "linear-gradient(135deg, #0EA5E9 0%, #6366F1 100%)",
+            color: "#FFFFFF",
             fontWeight: 700,
             "&:hover": {
-              background: "linear-gradient(135deg, #7DD3FC 0%, #818CF8 100%)",
+              background: "linear-gradient(135deg, #38BDF8 0%, #818CF8 100%)",
             },
           },
         },
         outlined: {
-          borderColor: "rgba(148, 163, 184, 0.24)",
+          borderColor: "var(--mui-palette-divider)",
           "&:hover": {
-            borderColor: "#38BDF8",
+            borderColor: "var(--mui-palette-primary-main)",
             backgroundColor: "rgba(56, 189, 248, 0.08)",
           },
         },
@@ -116,7 +154,7 @@ const theme = createTheme({
       styleOverrides: {
         root: {
           backgroundImage: "none",
-          border: "1px solid rgba(148, 163, 184, 0.14)",
+          border: "1px solid var(--mui-palette-divider)",
         },
       },
     },
@@ -124,8 +162,7 @@ const theme = createTheme({
       styleOverrides: {
         root: {
           backgroundImage: "none",
-          backgroundColor: "#111827",
-          border: "1px solid rgba(148, 163, 184, 0.14)",
+          border: "1px solid var(--mui-palette-divider)",
           transition: "border-color 0.2s ease, transform 0.2s ease",
         },
       },
