@@ -1,0 +1,28 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidSlipUpload() {
+      return request.resource != null &&
+        request.resource.size < 5 * 1024 * 1024 &&
+        request.resource.contentType.matches(
+          'image/(jpeg|png|webp)|application/pdf'
+        );
+    }
+
+    // Users can upload bank transfer slips only to their own slips/{uid}/ folder
+    match /slips/{uid}/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || request.auth.token.role == 'admin');
+      allow write: if isSignedIn() && request.auth.uid == uid && isValidSlipUpload();
+    }
+
+    // Deny everything else by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
