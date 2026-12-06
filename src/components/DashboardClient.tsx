@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import {
   Activity,
@@ -10,6 +11,7 @@ import {
   Clock,
   CreditCard,
   LayoutDashboard,
+  Loader2,
   MessageCircle,
   Plus,
   RefreshCw,
@@ -44,6 +46,7 @@ function toOrderMillis(ts: FirestoreTimestamp | Date | null | undefined): number
 type DashboardTab = "overview" | "vpns" | "invoices";
 
 function DashboardInner() {
+  const router = useRouter();
   const { user, profile, isAdmin, getIdToken } = useAuth();
   const [subscriptions, setSubscriptions] = useState<EnrichedSubscription[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -81,7 +84,13 @@ function DashboardInner() {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (isAdmin) {
+      router.replace("/admin");
+    }
+  }, [isAdmin, router]);
+
+  useEffect(() => {
+    if (!user || isAdmin) return;
     let cancelled = false;
 
     async function load() {
@@ -152,7 +161,18 @@ function DashboardInner() {
     return () => {
       cancelled = true;
     };
-  }, [user, getIdToken, refreshKey]);
+  }, [user, isAdmin, getIdToken, refreshKey]);
+
+  if (isAdmin) {
+    return (
+      <div className="flex min-h-[55vh] w-full flex-1 flex-col items-center justify-center gap-3 px-4">
+        <Loader2 className="h-7 w-7 animate-spin text-[var(--accent)]" />
+        <p className="font-mono-num text-xs tracking-[0.06em] text-[var(--text-muted)]">
+          REDIRECTING TO ADMIN CONSOLE...
+        </p>
+      </div>
+    );
+  }
 
   const handleRefresh = () => {
     setRefreshing(true);

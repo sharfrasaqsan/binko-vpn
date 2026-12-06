@@ -63,7 +63,7 @@ export default function Navbar() {
 
   const navLinks = [
     ...PUBLIC_LINKS,
-    ...(!loading && user ? [{ label: "Dashboard", href: "/dashboard" }] : []),
+    ...(!loading && user && !isAdmin ? [{ label: "Dashboard", href: "/dashboard" }] : []),
     ...(!loading && isAdmin ? [{ label: "Admin", href: "/admin" }] : []),
   ];
 
@@ -150,15 +150,17 @@ export default function Navbar() {
                       </p>
                     </div>
 
-                    <Link
-                      href="/dashboard"
-                      onClick={() => setMenuOpen(false)}
-                      role="menuitem"
-                      className="mt-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-inset)]"
-                    >
-                      <LayoutDashboard className="h-4 w-4 text-[var(--accent)]" />
-                      <span>Dashboard</span>
-                    </Link>
+                    {!isAdmin && (
+                      <Link
+                        href="/dashboard"
+                        onClick={() => setMenuOpen(false)}
+                        role="menuitem"
+                        className="mt-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-inset)]"
+                      >
+                        <LayoutDashboard className="h-4 w-4 text-[var(--accent)]" />
+                        <span>Dashboard</span>
+                      </Link>
+                    )}
 
                     {isAdmin && (
                       <Link
@@ -266,12 +268,16 @@ export default function Navbar() {
               {!loading && user ? (
                 <>
                   <Link
-                    href="/dashboard"
+                    href={isAdmin ? "/admin" : "/dashboard"}
                     onClick={() => setDrawerOpen(false)}
                     className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white dark:text-[#041F15]"
                   >
-                    <LayoutDashboard className="h-4 w-4" />
-                    Dashboard
+                    {isAdmin ? (
+                      <Shield className="h-4 w-4" />
+                    ) : (
+                      <LayoutDashboard className="h-4 w-4" />
+                    )}
+                    {isAdmin ? "Admin Console" : "Dashboard"}
                   </Link>
                   <button
                     type="button"

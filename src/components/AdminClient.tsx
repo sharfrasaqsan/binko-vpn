@@ -302,11 +302,11 @@ function AdminInner() {
         </div>
       )}
 
-      {/* Navigation Tabs */}
+      {/* Mobile Navigation Tabs */}
       <div
         role="tablist"
         aria-label="Admin sections"
-        className="mb-6 flex flex-wrap gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
+        className="mb-5 grid grid-cols-3 gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 lg:hidden"
       >
         <button
           type="button"
@@ -314,25 +314,15 @@ function AdminInner() {
           aria-selected={tab === 0}
           onClick={() => setTab(0)}
           className={cn(
-            "inline-flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-xs font-semibold transition-colors sm:flex-none",
+            "inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 py-2 text-xs font-semibold transition-colors",
             tab === 0
               ? "bg-emerald-500 text-zinc-950"
               : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           )}
         >
-          <CreditCard className="h-3.5 w-3.5" />
           <span>Orders</span>
           {pendingCount > 0 && (
-            <span
-              className={cn(
-                "rounded-sm px-1.5 py-0.5 font-mono-num text-[10px] font-bold",
-                tab === 0
-                  ? "bg-zinc-950/20 text-zinc-950"
-                  : "border border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400"
-              )}
-            >
-              {pendingCount} waiting
-            </span>
+            <span className="font-mono-num text-[10px]">({pendingCount})</span>
           )}
         </button>
 
@@ -342,20 +332,14 @@ function AdminInner() {
           aria-selected={tab === 1}
           onClick={() => setTab(1)}
           className={cn(
-            "inline-flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-xs font-semibold transition-colors sm:flex-none",
+            "inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 py-2 text-xs font-semibold transition-colors",
             tab === 1
               ? "bg-emerald-500 text-zinc-950"
               : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           )}
         >
-          <Wifi className="h-3.5 w-3.5" />
-          <span>Active VPNs</span>
-          <span
-            className={cn(
-              "font-mono-num text-[11px]",
-              tab === 1 ? "text-zinc-950/80" : "text-[var(--text-muted)]"
-            )}
-          >
+          <span>VPNs</span>
+          <span className="font-mono-num text-[10px]">
             ({subscriptions.length})
           </span>
         </button>
@@ -366,56 +350,158 @@ function AdminInner() {
           aria-selected={tab === 2}
           onClick={() => setTab(2)}
           className={cn(
-            "inline-flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-xs font-semibold transition-colors sm:flex-none",
+            "inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 py-2 text-xs font-semibold transition-colors",
             tab === 2
               ? "bg-emerald-500 text-zinc-950"
               : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           )}
         >
-          <Settings className="h-3.5 w-3.5" />
-          <span>Plans & Bank Info</span>
+          <span>Settings</span>
         </button>
       </div>
 
-      {/* Tab Content */}
-      {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="h-24 animate-pulse rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-            />
-          ))}
+      {/* 2-Column Admin Workspace */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[248px_1fr]">
+        {/* Left Sidebar */}
+        <aside className="hidden space-y-4 lg:block">
+          <nav
+            aria-label="Admin sections"
+            className="space-y-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2"
+          >
+            <button
+              type="button"
+              onClick={() => setTab(0)}
+              className={cn(
+                "flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-medium transition-colors",
+                tab === 0
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  : "text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+              )}
+            >
+              <span className="flex items-center gap-2.5">
+                <CreditCard className="h-4 w-4" />
+                Orders
+              </span>
+              {pendingCount > 0 ? (
+                <span className="rounded-sm border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                  {pendingCount} waiting
+                </span>
+              ) : (
+                <span className="font-mono-num text-xs text-[var(--text-muted)]">
+                  {orders.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab(1)}
+              className={cn(
+                "flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-medium transition-colors",
+                tab === 1
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  : "text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+              )}
+            >
+              <span className="flex items-center gap-2.5">
+                <Wifi className="h-4 w-4" />
+                Active VPNs
+              </span>
+              <span className="font-mono-num text-xs">
+                {subscriptions.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab(2)}
+              className={cn(
+                "flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-medium transition-colors",
+                tab === 2
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  : "text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+              )}
+            >
+              <span className="flex items-center gap-2.5">
+                <Settings className="h-4 w-4" />
+                Plans & Bank Info
+              </span>
+              <span className="font-mono-num text-xs">{packages.length}</span>
+            </button>
+          </nav>
+
+          {/* Sidebar Info Card */}
+          <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <h2 className="mb-3 font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              System Overview
+            </h2>
+            <div className="space-y-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">Total Orders</span>
+                <span className="font-mono-num font-semibold text-[var(--text-primary)]">
+                  {loading ? "—" : orders.length}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">Active Plans</span>
+                <span className="font-mono-num font-semibold text-[var(--text-primary)]">
+                  {loading
+                    ? "—"
+                    : packages.filter((p) => p.active).length}
+                </span>
+              </div>
+              <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5">
+                <span className="text-[var(--text-muted)]">Access Mode</span>
+                <span className="rounded-sm border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono-num text-[10px] font-semibold uppercase text-emerald-600 dark:text-emerald-400">
+                  Admin Only
+                </span>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        {/* Main Content Area */}
+        <div className="min-w-0">
+          {loading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="h-24 animate-pulse rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+                />
+              ))}
+            </div>
+          ) : (
+            <>
+              {tab === 0 && (
+                <AdminOrdersTab
+                  orders={orders}
+                  getIdToken={getIdToken}
+                  onRefresh={handleRefresh}
+                  onToast={showToast}
+                />
+              )}
+              {tab === 1 && (
+                <AdminSubscriptionsTab
+                  subscriptions={subscriptions}
+                  userEmailMap={userEmailMap}
+                  getIdToken={getIdToken}
+                  onRefresh={handleRefresh}
+                  onToast={showToast}
+                />
+              )}
+              {tab === 2 && (
+                <AdminSettingsTab
+                  packages={packages}
+                  initialBankDetails={bankDetails}
+                  onRefresh={handleRefresh}
+                  onToast={showToast}
+                />
+              )}
+            </>
+          )}
         </div>
-      ) : (
-        <>
-          {tab === 0 && (
-            <AdminOrdersTab
-              orders={orders}
-              getIdToken={getIdToken}
-              onRefresh={handleRefresh}
-              onToast={showToast}
-            />
-          )}
-          {tab === 1 && (
-            <AdminSubscriptionsTab
-              subscriptions={subscriptions}
-              userEmailMap={userEmailMap}
-              getIdToken={getIdToken}
-              onRefresh={handleRefresh}
-              onToast={showToast}
-            />
-          )}
-          {tab === 2 && (
-            <AdminSettingsTab
-              packages={packages}
-              initialBankDetails={bankDetails}
-              onRefresh={handleRefresh}
-              onToast={showToast}
-            />
-          )}
-        </>
-      )}
+      </div>
 
       {/* Auto-dismissing Toast */}
       {toast && (
