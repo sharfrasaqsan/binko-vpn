@@ -179,18 +179,22 @@ function AdminInner() {
 
   return (
     <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-      {/* Compact Operational Header */}
+      {/* Header */}
       <header className="mb-6 flex flex-col gap-4 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="mb-1.5 flex items-center gap-2">
+          <div className="mb-1 flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[var(--accent)]" />
             <span className="font-mono-num text-[11px] font-semibold uppercase tracking-widest text-[var(--accent)]">
-              BINKO // ADMIN CONSOLE
+              MANAGEMENT CONSOLE
             </span>
           </div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
-            Operations & Telemetry Control
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+            Admin Dashboard
           </h1>
+          <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+            Approve bank transfers, manage active VPN users, and update plans or
+            bank details.
+          </p>
         </div>
 
         <button
@@ -205,18 +209,20 @@ function AdminInner() {
               (refreshing || loading) && "animate-spin"
             )}
           />
-          {refreshing ? "Refreshing..." : "Refresh Data"}
+          {refreshing ? "Refreshing..." : "Refresh"}
         </button>
       </header>
 
-      {/* 4-Column KPI Telemetry Strip */}
+      {/* 4-Column Summary Strip */}
       <section
-        aria-label="Admin KPIs"
-        className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        aria-label="Admin Summary"
+        className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"
       >
-        <div
+        <button
+          type="button"
+          onClick={() => setTab(0)}
           className={cn(
-            "rounded-md border bg-[var(--bg-surface)] p-4 transition-colors",
+            "rounded-md border bg-[var(--bg-surface)] p-4 text-left transition-colors hover:border-[var(--border-hover)]",
             pendingCount > 0
               ? "border-amber-500/40 bg-amber-500/5"
               : "border-[var(--border-subtle)]"
@@ -224,7 +230,7 @@ function AdminInner() {
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-[var(--text-muted)]">
-              Pending Approvals
+              Pending Orders
             </span>
             <Clock
               className={cn(
@@ -245,24 +251,28 @@ function AdminInner() {
           >
             {loading ? "—" : pendingCount}
           </p>
-        </div>
+        </button>
 
-        <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+        <button
+          type="button"
+          onClick={() => setTab(1)}
+          className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left transition-colors hover:border-[var(--border-hover)]"
+        >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-[var(--text-muted)]">
-              Active Subscriptions
+              Active VPNs
             </span>
             <Activity className="h-4 w-4 text-[var(--accent)]" />
           </div>
           <p className="mt-2 font-mono-num text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
             {loading ? "—" : activeSubsCount}
           </p>
-        </div>
+        </button>
 
         <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-[var(--text-muted)]">
-              Total Users
+              Registered Users
             </span>
             <Users className="h-4 w-4 text-[var(--text-muted)]" />
           </div>
@@ -274,7 +284,7 @@ function AdminInner() {
         <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-[var(--text-muted)]">
-              Total Approved Revenue
+              Approved Revenue
             </span>
             <DollarSign className="h-4 w-4 text-[var(--accent)]" />
           </div>
@@ -292,7 +302,7 @@ function AdminInner() {
         </div>
       )}
 
-      {/* Segmented Tab Bar */}
+      {/* Navigation Tabs */}
       <div
         role="tablist"
         aria-label="Admin sections"
@@ -315,13 +325,13 @@ function AdminInner() {
           {pendingCount > 0 && (
             <span
               className={cn(
-                "rounded-full px-2 py-0.5 font-mono-num text-[10px] font-bold",
+                "rounded-sm px-1.5 py-0.5 font-mono-num text-[10px] font-bold",
                 tab === 0
                   ? "bg-zinc-950/20 text-zinc-950"
                   : "border border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400"
               )}
             >
-              {pendingCount}
+              {pendingCount} waiting
             </span>
           )}
         </button>
@@ -339,7 +349,7 @@ function AdminInner() {
           )}
         >
           <Wifi className="h-3.5 w-3.5" />
-          <span>Subscriptions</span>
+          <span>Active VPNs</span>
           <span
             className={cn(
               "font-mono-num text-[11px]",
@@ -363,7 +373,7 @@ function AdminInner() {
           )}
         >
           <Settings className="h-3.5 w-3.5" />
-          <span>Packages & Bank Settings</span>
+          <span>Plans & Bank Info</span>
         </button>
       </div>
 
@@ -407,7 +417,7 @@ function AdminInner() {
         </>
       )}
 
-      {/* Auto-dismissing Tailwind Toast */}
+      {/* Auto-dismissing Toast */}
       {toast && (
         <div
           role="status"

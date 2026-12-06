@@ -11,12 +11,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import {
-  collection,
-  deleteDoc,
-  doc,
-  setDoc,
-} from "firebase/firestore";
+import { collection, deleteDoc, doc, setDoc } from "firebase/firestore";
 import { cn } from "@/lib/cn";
 import { getFirebaseDb } from "@/lib/firebase/client";
 import type { BankDetails, VpnPackage } from "@/types";
@@ -72,6 +67,8 @@ export default function AdminSettingsTab({
   const [pkgSaving, setPkgSaving] = useState(false);
   const [pkgError, setPkgError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<VpnPackage | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [bankForm, setBankForm] = useState<BankDetails>(
     initialBankDetails ?? {
@@ -86,15 +83,16 @@ export default function AdminSettingsTab({
   const [bankError, setBankError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!pkgDialogOpen) return;
+    if (!pkgDialogOpen && !deleteTarget) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !pkgSaving) {
+      if (e.key === "Escape" && !pkgSaving && !deleting) {
         setPkgDialogOpen(false);
+        setDeleteTarget(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [pkgDialogOpen, pkgSaving]);
+  }, [pkgDialogOpen, pkgSaving, deleteTarget, deleting]);
 
   const openNewPackage = () => {
     setPkgError(null);
@@ -140,7 +138,7 @@ export default function AdminSettingsTab({
         `${pkg.name} marked as ${
           field === "active"
             ? !pkg.active
-              ? "Active"
+              ? "Visible"
               : "Hidden"
             : !pkg.popular
             ? "Popular"
@@ -149,7 +147,7 @@ export default function AdminSettingsTab({
       );
       await onRefresh();
     } catch {
-      onToast("Failed to update package flag.");
+      onToast("Failed to update plan setting.");
     } finally {
       setTogglingId(null);
     }
@@ -170,7 +168,7 @@ export default function AdminSettingsTab({
       .filter((n) => Number.isFinite(n) && n > 0);
 
     if (!pkgForm.name.trim()) {
-      setPkgError("Package name is required.");
+      setPkgError("Plan name is required.");
       return;
     }
     if (!Number.isFinite(priceLkr) || priceLkr <= 0) {
@@ -213,23 +211,28 @@ export default function AdminSettingsTab({
 
       await setDoc(targetRef, payload, { merge: true });
       setPkgDialogOpen(false);
-      onToast(pkgForm.id ? "Package updated." : "Package created.");
+      onToast(pkgForm.id ? "Plan updated." : "Plan created.");
       await onRefresh();
     } catch {
-      setPkgError("Failed to save package.");
+      setPkgError("Failed to save plan.");
     } finally {
       setPkgSaving(false);
     }
   };
 
-  const handleDeletePackage = async (pkg: VpnPackage) => {
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
     try {
       const db = getFirebaseDb();
-      await deleteDoc(doc(db, "packages", pkg.id));
-      onToast(`Deleted ${pkg.name}.`);
+      await deleteDoc(doc(db, "packages", deleteTarget.id));
+      onToast(`Deleted ${deleteTarget.name}.`);
+      setDeleteTarget(null);
       await onRefresh();
     } catch {
-      onToast("Failed to delete package.");
+      onToast("Failed to delete plan.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -267,17 +270,23 @@ export default function AdminSettingsTab({
 
   return (
     <div className="space-y-8">
-      {/* Section 1: Packages CRUD */}
+      {/* Section 1: VPN Plans */}
       <section aria-labelledby="packages-heading">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Package className="h-4 w-4 text-[var(--accent)]" />
-            <h2
-              id="packages-heading"
-              className="font-display text-lg font-bold text-[var(--text-primary)]"
-            >
-              VPN Packages
-            </h2>
+          <div>
+            <div className="flex items-center gap-2">
+              <Package className="h-4 w-4 text-[var(--accent)]" />
+              <h2
+                id="packages-heading"
+                className="font-display text-lg font-bold text-[var(--text-primary)]"
+              >
+                VPN Plans
+              </h2>
+            </div>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              Manage the plans shown on the Pricing page. Click Visible/Hidden
+              to show or hide a plan.
+            </p>
           </div>
           <button
             type="button"
@@ -285,7 +294,7 @@ export default function AdminSettingsTab({
             className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
           >
             <Plus className="h-3.5 w-3.5" />
-            Add Package
+            Add Plan
           </button>
         </div>
 
@@ -306,30 +315,33 @@ export default function AdminSettingsTab({
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      aria-label={`Edit ${pkg.name}`}
                       onClick={() => openEditPackage(pkg)}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-hover)]"
                     >
-                      <Pencil className="h-3.5 w-3.5" />
+                      <Pencil className="h-3 w-3" />
+                      Edit
                     </button>
                     <button
                       type="button"
                       aria-label={`Delete ${pkg.name}`}
-                      onClick={() => void handleDeletePackage(pkg)}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-500/25 bg-red-500/10 text-red-500 transition-colors hover:bg-red-500/20"
+                      onClick={() => setDeleteTarget(pkg)}
+                      className="inline-flex items-center gap-1 rounded-md border border-red-500/25 bg-red-500/10 px-2.5 py-1 text-xs font-semibold text-red-500 transition-colors hover:bg-red-500/20"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3 w-3" />
+                      Delete
                     </button>
                   </div>
                 </div>
 
-                <p className="mb-3 font-mono-num text-xs text-[var(--text-muted)]">
+                <p className="mb-1 font-mono-num text-xs text-[var(--text-primary)]">
                   {pkg.gbLimit === 0 ? "Unlimited" : `${pkg.gbLimit} GB`} ·{" "}
-                  {pkg.durationDays}d · {pkg.deviceLimit} devices · Inbounds [
-                  {(pkg.inboundIds || [1]).join(", ")}]
+                  {pkg.durationDays} days · {pkg.deviceLimit} devices
+                </p>
+                <p className="mb-3 font-mono-num text-[11px] text-[var(--text-muted)]">
+                  Server IDs: {(pkg.inboundIds || [1]).join(", ")}
                 </p>
               </div>
 
@@ -339,13 +351,13 @@ export default function AdminSettingsTab({
                   disabled={Boolean(togglingId)}
                   onClick={() => void handleQuickToggle(pkg, "active")}
                   className={cn(
-                    "rounded-full border px-2.5 py-0.5 font-mono-num text-[11px] font-semibold transition-colors",
+                    "rounded-sm border px-2.5 py-0.5 font-mono-num text-[11px] font-semibold transition-colors",
                     pkg.active
                       ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                       : "border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-muted)]"
                   )}
                 >
-                  {pkg.active ? "ACTIVE" : "HIDDEN"}
+                  {pkg.active ? "VISIBLE" : "HIDDEN"}
                 </button>
 
                 <button
@@ -353,7 +365,7 @@ export default function AdminSettingsTab({
                   disabled={Boolean(togglingId)}
                   onClick={() => void handleQuickToggle(pkg, "popular")}
                   className={cn(
-                    "rounded-full border px-2.5 py-0.5 font-mono-num text-[11px] font-semibold transition-colors",
+                    "rounded-sm border px-2.5 py-0.5 font-mono-num text-[11px] font-semibold transition-colors",
                     pkg.popular
                       ? "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400"
                       : "border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-muted)]"
@@ -369,14 +381,19 @@ export default function AdminSettingsTab({
 
       {/* Section 2: Bank Transfer Details */}
       <section aria-labelledby="bank-heading">
-        <div className="mb-4 flex items-center gap-2">
-          <Building2 className="h-4 w-4 text-[var(--accent)]" />
-          <h2
-            id="bank-heading"
-            className="font-display text-lg font-bold text-[var(--text-primary)]"
-          >
-            Bank Transfer Details
-          </h2>
+        <div className="mb-4">
+          <div className="flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-[var(--accent)]" />
+            <h2
+              id="bank-heading"
+              className="font-display text-lg font-bold text-[var(--text-primary)]"
+            >
+              Bank Transfer Details
+            </h2>
+          </div>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+            These bank details are shown to customers on the Checkout page.
+          </p>
         </div>
 
         <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
@@ -386,7 +403,11 @@ export default function AdminSettingsTab({
             </div>
           )}
 
-          <form onSubmit={handleSaveBankDetails} noValidate className="space-y-4">
+          <form
+            onSubmit={handleSaveBankDetails}
+            noValidate
+            className="space-y-4"
+          >
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="bank-name" className={labelCls}>
@@ -495,7 +516,7 @@ export default function AdminSettingsTab({
         </div>
       </section>
 
-      {/* Add/Edit Package Modal */}
+      {/* Add/Edit Plan Modal */}
       {pkgDialogOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
@@ -513,13 +534,13 @@ export default function AdminSettingsTab({
                 id="pkg-modal-title"
                 className="font-display text-lg font-bold text-[var(--text-primary)]"
               >
-                {pkgForm.id ? "Edit VPN Package" : "Create VPN Package"}
+                {pkgForm.id ? "Edit VPN Plan" : "Create VPN Plan"}
               </h2>
               <button
                 type="button"
                 disabled={pkgSaving}
                 onClick={() => setPkgDialogOpen(false)}
-                aria-label="Close package modal"
+                aria-label="Close plan modal"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-muted)]"
               >
                 <X className="h-4 w-4" />
@@ -536,7 +557,7 @@ export default function AdminSettingsTab({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="sm:col-span-2">
                   <label htmlFor="pkg-name" className={labelCls}>
-                    Package Name *
+                    Plan Name *
                   </label>
                   <input
                     id="pkg-name"
@@ -649,7 +670,7 @@ export default function AdminSettingsTab({
                 </div>
                 <div>
                   <label htmlFor="pkg-inbounds" className={labelCls}>
-                    3X-UI Inbound IDs (comma-sep)
+                    Server Inbound IDs (comma-sep)
                   </label>
                   <input
                     id="pkg-inbounds"
@@ -673,7 +694,7 @@ export default function AdminSettingsTab({
                     }
                     className="h-4 w-4 rounded border-[var(--border-subtle)] accent-emerald-500"
                   />
-                  Active (Visible)
+                  Visible on Pricing Page
                 </label>
 
                 <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
@@ -704,10 +725,59 @@ export default function AdminSettingsTab({
                   className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-50"
                 >
                   {pkgSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  {pkgSaving ? "Saving..." : "Save Package"}
+                  {pkgSaving ? "Saving..." : "Save Plan"}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Plan Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pkg-delete-title"
+          onClick={() => !deleting && setDeleteTarget(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2
+              id="pkg-delete-title"
+              className="font-display text-lg font-bold text-[var(--text-primary)]"
+            >
+              Delete Plan?
+            </h2>
+            <p className="mt-2 text-sm text-[var(--text-muted)]">
+              Are you sure you want to permanently delete{" "}
+              <strong className="text-[var(--text-primary)]">
+                {deleteTarget.name}
+              </strong>
+              ? Existing customer subscriptions will not be affected.
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => void handleConfirmDelete()}
+                className="inline-flex items-center gap-1.5 rounded-md bg-red-500 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-600 disabled:opacity-50"
+              >
+                {deleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Delete Plan
+              </button>
+            </div>
           </div>
         </div>
       )}

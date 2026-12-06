@@ -7,6 +7,7 @@ import {
   FileText,
   Loader2,
   Receipt,
+  Search,
   X,
   XCircle,
 } from "lucide-react";
@@ -19,6 +20,13 @@ interface AdminOrdersTabProps {
   onRefresh: () => Promise<void>;
   onToast: (message: string) => void;
 }
+
+const QUICK_REJECTION_REASONS = [
+  "Payment slip image is blurry or unreadable.",
+  "Transferred amount does not match the plan price.",
+  "Bank reference or remark code is missing or invalid.",
+  "Duplicate payment slip already used.",
+];
 
 function formatDate(value: FirestoreTimestamp | undefined): string {
   let ms = 0;
@@ -76,6 +84,7 @@ export default function AdminOrdersTab({
   const [filter, setFilter] = useState<
     "pending" | "approved" | "rejected" | "all"
   >("pending");
+  const [search, setSearch] = useState("");
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,9 +105,16 @@ export default function AdminOrdersTab({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [slipOrder, busyOrderId]);
 
-  const filtered = orders.filter((o) =>
-    filter === "all" ? true : o.status === filter
-  );
+  const filtered = orders.filter((o) => {
+    if (filter !== "all" && o.status !== filter) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      o.userEmail.toLowerCase().includes(q) ||
+      (o.bankReference || "").toLowerCase().includes(q) ||
+      (o.packageSnapshot?.name || "").toLowerCase().includes(q)
+    );
+  });
 
   const openSlipModal = (order: Order, startInRejectMode = false) => {
     setError(null);
@@ -130,7 +146,7 @@ export default function AdminOrdersTab({
       }
       setSlipOrder(null);
       setRejectMode(false);
-      onToast("Order approved and VPN provisioned!");
+      onToast("Order approved and VPN activated!");
       await onRefresh();
     } catch (err) {
       setError(
@@ -145,7 +161,7 @@ export default function AdminOrdersTab({
     e.preventDefault();
     if (!slipOrder || busyOrderId) return;
     if (!rejectionReason.trim()) {
-      setError("Please provide a rejection reason.");
+      setError("Please select or enter a rejection reason.");
       return;
     }
 
@@ -181,42 +197,72 @@ export default function AdminOrdersTab({
     order.slipStoragePath?.toLowerCase().endsWith(".pdf") ||
     order.slipUrl?.toLowerCase().includes(".pdf");
 
+  const pendingCount = orders.filter((o) => o.status === "pending").length;
+
   return (
     <div className="space-y-4">
-      {/* Filter Pills */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 w-fit">
-        {(
-          [
-            {
-              key: "pending",
-              label: `Pending (${orders.filter((o) => o.status === "pending").length})`,
-            },
-            {
-              key: "approved",
-              label: `Approved (${orders.filter((o) => o.status === "approved").length})`,
-            },
-            {
-              key: "rejected",
-              label: `Rejected (${orders.filter((o) => o.status === "rejected").length})`,
-            },
-            { key: "all", label: `All (${orders.length})` },
-          ] as const
-        ).map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            onClick={() => setFilter(item.key)}
-            className={cn(
-              "rounded-md px-3 py-1.5 font-mono-num text-xs font-semibold transition-colors",
-              filter === item.key
-                ? "bg-emerald-500 text-zinc-950"
-                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-            )}
-          >
-            {item.label}
-          </button>
-        ))}
+      {/* Toolbar: Filter Pills + Search */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex w-fit flex-wrap items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
+          {(
+            [
+              { key: "pending", label: `Pending (${pendingCount})` },
+              {
+                key: "approved",
+                label: `Approved (${orders.filter((o) => o.status === "approved").length})`,
+              },
+              {
+                key: "rejected",
+                label: `Rejected (${orders.filter((o) => o.status === "rejected").length})`,
+              },
+              { key: "all", label: `All (${orders.length})` },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setFilter(item.key)}
+              className={cn(
+                "rounded-sm px-3 py-1.5 font-mono-num text-xs font-semibold transition-colors",
+                filter === item.key
+                  ? "bg-emerald-500 text-zinc-950"
+                  : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full sm:w-72">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search email, ref, or plan..."
+            className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 pl-9 pr-8 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
+
+      {filter === "pending" && pendingCount > 0 && (
+        <p className="rounded-md border-l-2 border-amber-500 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-800 dark:text-amber-300">
+          Click <strong>Review Slip</strong> to verify the bank receipt and
+          LKR amount, then approve to activate the customer&apos;s VPN
+          automatically.
+        </p>
+      )}
 
       {error && (
         <div className="flex items-center justify-between gap-3 rounded-md border-l-2 border-red-500 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-300">
@@ -235,24 +281,22 @@ export default function AdminOrdersTab({
       {filtered.length === 0 ? (
         <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center">
           <p className="text-sm text-[var(--text-muted)]">
-            No {filter === "all" ? "" : filter} orders found.
+            No {filter === "all" ? "" : filter} orders match your search.
           </p>
         </div>
       ) : (
         <>
-          {/* Desktop Dense Table */}
+          {/* Desktop Table */}
           <div className="hidden overflow-hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] md:block">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                    <th className="px-4 py-3">Customer / Ref</th>
-                    <th className="px-4 py-3">Package</th>
-                    <th className="px-4 py-3">Type</th>
-                    <th className="px-4 py-3">Amount</th>
-                    <th className="px-4 py-3">Created</th>
+                    <th className="px-4 py-3">Customer</th>
+                    <th className="px-4 py-3">Plan & Amount</th>
+                    <th className="px-4 py-3">Bank Ref & Date</th>
                     <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                    <th className="px-4 py-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -269,9 +313,6 @@ export default function AdminOrdersTab({
                           <p className="font-medium text-[var(--text-primary)]">
                             {order.userEmail}
                           </p>
-                          <p className="mt-0.5 font-mono-num text-xs text-[var(--text-muted)]">
-                            Ref: {order.bankReference || "—"}
-                          </p>
                           {order.status === "rejected" &&
                             order.rejectionReason && (
                               <p className="mt-1 text-xs text-red-600 dark:text-red-400">
@@ -279,73 +320,73 @@ export default function AdminOrdersTab({
                               </p>
                             )}
                         </td>
-                        <td className="px-4 py-3 align-top font-semibold text-[var(--text-primary)]">
-                          {order.packageSnapshot?.name || "VPN Package"}
+
+                        <td className="px-4 py-3 align-top">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-[var(--text-primary)]">
+                              {order.packageSnapshot?.name || "VPN Package"}
+                            </span>
+                            <span
+                              className={cn(
+                                "rounded-sm border px-1.5 py-0.5 font-mono-num text-[10px] font-semibold uppercase",
+                                order.orderType === "renewal"
+                                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                  : "border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-muted)]"
+                              )}
+                            >
+                              {order.orderType === "renewal" ? "RENEWAL" : "NEW"}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 font-mono-num text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                            LKR {order.amountLkr.toLocaleString("en-US")}
+                          </p>
                         </td>
+
+                        <td className="px-4 py-3 align-top">
+                          <p className="font-mono-num text-xs font-semibold text-[var(--text-primary)]">
+                            {order.bankReference || "—"}
+                          </p>
+                          <p className="mt-0.5 font-mono-num text-xs text-[var(--text-muted)]">
+                            {formatDate(order.createdAt)}
+                          </p>
+                        </td>
+
                         <td className="px-4 py-3 align-top">
                           <span
                             className={cn(
-                              "inline-flex items-center rounded-md border px-2 py-0.5 font-mono-num text-[10px] font-semibold uppercase tracking-wider",
-                              order.orderType === "renewal"
-                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                                : "border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-muted)]"
-                            )}
-                          >
-                            {order.orderType === "renewal" ? "RENEWAL" : "NEW"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 align-top font-mono-num font-semibold text-[var(--text-primary)]">
-                          LKR {order.amountLkr.toLocaleString("en-US")}
-                        </td>
-                        <td className="px-4 py-3 align-top font-mono-num text-xs text-[var(--text-muted)]">
-                          {formatDate(order.createdAt)}
-                        </td>
-                        <td className="px-4 py-3 align-top">
-                          <span
-                            className={cn(
-                              "inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono-num text-[10px] font-semibold tracking-wider",
+                              "inline-flex items-center rounded-sm border px-2 py-0.5 font-mono-num text-[10px] font-semibold tracking-wider",
                               badge.classes
                             )}
                           >
                             {badge.label}
                           </span>
                         </td>
+
                         <td className="px-4 py-3 text-right align-top">
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => openSlipModal(order, false)}
-                              className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-hover)]"
+                              className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-hover)]"
                             >
                               <Receipt className="h-3.5 w-3.5 text-[var(--accent)]" />
                               Review Slip
                             </button>
 
                             {order.status === "pending" && (
-                              <>
-                                <button
-                                  type="button"
-                                  disabled={Boolean(busyOrderId)}
-                                  onClick={() => void handleApprove(order.id)}
-                                  className="inline-flex items-center gap-1 rounded-md bg-emerald-500 px-2.5 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                  {isBusy ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  ) : (
-                                    <CheckCircle2 className="h-3.5 w-3.5" />
-                                  )}
-                                  {isBusy ? "Working..." : "Approve"}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={Boolean(busyOrderId)}
-                                  onClick={() => openSlipModal(order, true)}
-                                  className="inline-flex items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-400"
-                                >
-                                  <XCircle className="h-3.5 w-3.5" />
-                                  Reject
-                                </button>
-                              </>
+                              <button
+                                type="button"
+                                disabled={Boolean(busyOrderId)}
+                                onClick={() => void handleApprove(order.id)}
+                                className="inline-flex items-center gap-1 rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {isBusy ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                )}
+                                {isBusy ? "Working..." : "Approve"}
+                              </button>
                             )}
                           </div>
                         </td>
@@ -376,7 +417,7 @@ export default function AdminOrdersTab({
                         </h3>
                         <span
                           className={cn(
-                            "rounded-md border px-1.5 py-0.5 font-mono-num text-[10px] font-semibold uppercase",
+                            "rounded-sm border px-1.5 py-0.5 font-mono-num text-[10px] font-semibold uppercase",
                             order.orderType === "renewal"
                               ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                               : "border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-muted)]"
@@ -396,7 +437,7 @@ export default function AdminOrdersTab({
 
                     <span
                       className={cn(
-                        "shrink-0 rounded-full border px-2.5 py-0.5 font-mono-num text-[10px] font-semibold tracking-wider",
+                        "shrink-0 rounded-sm border px-2 py-0.5 font-mono-num text-[10px] font-semibold tracking-wider",
                         badge.classes
                       )}
                     >
@@ -408,7 +449,7 @@ export default function AdminOrdersTab({
                     <span className="text-xs text-[var(--text-muted)]">
                       Amount
                     </span>
-                    <span className="font-mono-num text-sm font-bold text-[var(--text-primary)]">
+                    <span className="font-mono-num text-sm font-bold text-emerald-600 dark:text-emerald-400">
                       LKR {order.amountLkr.toLocaleString("en-US")}
                     </span>
                   </div>
@@ -430,30 +471,19 @@ export default function AdminOrdersTab({
                     </button>
 
                     {order.status === "pending" && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={Boolean(busyOrderId)}
-                          onClick={() => void handleApprove(order.id)}
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-emerald-500 px-3 py-2 text-xs font-semibold text-zinc-950 disabled:opacity-50"
-                        >
-                          {isBusy ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                          )}
-                          {isBusy ? "Working..." : "Approve"}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={Boolean(busyOrderId)}
-                          onClick={() => openSlipModal(order, true)}
-                          className="inline-flex items-center justify-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-400"
-                        >
-                          <XCircle className="h-3.5 w-3.5" />
-                          Reject
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        disabled={Boolean(busyOrderId)}
+                        onClick={() => void handleApprove(order.id)}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-emerald-500 px-3 py-2 text-xs font-semibold text-zinc-950 disabled:opacity-50"
+                      >
+                        {isBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        )}
+                        {isBusy ? "Working..." : "Approve"}
+                      </button>
                     )}
                   </div>
                 </div>
@@ -510,13 +540,13 @@ export default function AdminOrdersTab({
               </a>
             </div>
 
-            {/* Right: Telemetry Metadata & Approval Controls */}
+            {/* Right: Order Details & Controls */}
             <div className="flex flex-col justify-between overflow-y-auto p-5">
               <div>
                 <div className="mb-4 flex items-start justify-between gap-2">
                   <div>
                     <span className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
-                      Slip Verification
+                      Order Verification
                     </span>
                     <h2
                       id="slip-modal-title"
@@ -556,7 +586,7 @@ export default function AdminOrdersTab({
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5">
-                    <dt className="text-[var(--text-muted)]">Amount Due</dt>
+                    <dt className="text-[var(--text-muted)]">Expected Amount</dt>
                     <dd className="font-mono-num text-base font-bold text-emerald-600 dark:text-emerald-400">
                       LKR {slipOrder.amountLkr.toLocaleString("en-US")}
                     </dd>
@@ -579,18 +609,33 @@ export default function AdminOrdersTab({
                       htmlFor="rejection-reason-input"
                       className="block text-xs font-semibold text-red-600 dark:text-red-400"
                     >
-                      Rejection Reason (visible to customer)
+                      Select or type a rejection reason:
                     </label>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {QUICK_REJECTION_REASONS.map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setRejectionReason(preset)}
+                          className="rounded-sm border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-left text-[11px] text-[var(--text-muted)] hover:border-red-500/40 hover:text-[var(--text-primary)]"
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+
                     <textarea
                       id="rejection-reason-input"
-                      rows={3}
+                      rows={2}
                       required
                       autoFocus
                       value={rejectionReason}
                       onChange={(e) => setRejectionReason(e.target.value)}
-                      placeholder="e.g., Slip is blurry or amount does not match."
+                      placeholder="Or type a custom reason..."
                       className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-red-500 focus:outline-none"
                     />
+
                     <div className="flex items-center gap-2">
                       <button
                         type="submit"
@@ -615,7 +660,7 @@ export default function AdminOrdersTab({
                 )}
               </div>
 
-              {/* Footer Action Controls */}
+              {/* Footer Controls */}
               <div className="mt-5 flex flex-col gap-2 border-t border-[var(--border-subtle)] pt-4">
                 {slipOrder.status === "pending" && !rejectMode && (
                   <div className="flex items-center gap-2">
@@ -631,8 +676,8 @@ export default function AdminOrdersTab({
                         <CheckCircle2 className="h-4 w-4" />
                       )}
                       {busyOrderId === slipOrder.id
-                        ? "Provisioning..."
-                        : "Approve & Provision"}
+                        ? "Activating VPN..."
+                        : "Approve & Activate VPN"}
                     </button>
 
                     <button
