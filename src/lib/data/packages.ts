@@ -32,12 +32,30 @@ export async function getActivePackages(): Promise<VpnPackage[]> {
 
     const snapshot = await Promise.race([queryPromise, timeoutPromise]);
 
-    const packages: VpnPackage[] = snapshot.docs
-      .map((doc) => ({
-        ...(doc.data() as Omit<VpnPackage, "id">),
+    const packages: VpnPackage[] = snapshot.docs.map((doc) => {
+      const { updatedAt: rawUpdatedAt, ...rest } = doc.data() as Omit<
+        VpnPackage,
+        "id"
+      > & {
+        updatedAt?: { toMillis?: () => number } | number | string;
+      };
+      const serializedUpdatedAt =
+        typeof rawUpdatedAt === "number" || typeof rawUpdatedAt === "string"
+          ? rawUpdatedAt
+          : rawUpdatedAt &&
+            typeof rawUpdatedAt === "object" &&
+            typeof rawUpdatedAt.toMillis === "function"
+          ? rawUpdatedAt.toMillis()
+          : undefined;
+
+      return {
+        ...rest,
         id: doc.id,
-      }))
-      .filter((pkg) => !pkg.name.toLowerCase().includes("sri lankan ip"));
+        ...(serializedUpdatedAt !== undefined
+          ? { updatedAt: serializedUpdatedAt }
+          : {}),
+      };
+    });
 
     if (packages.length === 0) {
       return DEFAULT_CARRIER_PACKAGES;

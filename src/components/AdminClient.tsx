@@ -4,20 +4,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import {
   Activity,
+  Building2,
   CheckCircle2,
   Clock,
   CreditCard,
   DollarSign,
+  Package,
   RefreshCw,
-  Settings,
   ShieldCheck,
   Users,
   Wifi,
   X,
 } from "lucide-react";
+import AdminBankTab from "@/components/AdminBankTab";
 import AdminOrdersTab from "@/components/AdminOrdersTab";
+import AdminPlansTab from "@/components/AdminPlansTab";
 import AdminRoute from "@/components/AdminRoute";
-import AdminSettingsTab from "@/components/AdminSettingsTab";
 import AdminSubscriptionsTab from "@/components/AdminSubscriptionsTab";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
@@ -43,7 +45,7 @@ function toMillis(value: FirestoreTimestamp | undefined): number {
 
 function AdminInner() {
   const { isAdmin, getIdToken } = useAuth();
-  const [tab, setTab] = useState<0 | 1 | 2>(0);
+  const [tab, setTab] = useState<0 | 1 | 2 | 3>(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -306,7 +308,7 @@ function AdminInner() {
       <div
         role="tablist"
         aria-label="Admin sections"
-        className="mb-5 grid grid-cols-3 gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 lg:hidden"
+        className="mb-5 grid grid-cols-4 gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 lg:hidden"
       >
         <button
           type="button"
@@ -314,7 +316,7 @@ function AdminInner() {
           aria-selected={tab === 0}
           onClick={() => setTab(0)}
           className={cn(
-            "inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 py-2 text-xs font-semibold transition-colors",
+            "inline-flex items-center justify-center gap-1 rounded-sm px-2 py-2 text-xs font-semibold transition-colors",
             tab === 0
               ? "bg-emerald-500 text-zinc-950"
               : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -332,16 +334,13 @@ function AdminInner() {
           aria-selected={tab === 1}
           onClick={() => setTab(1)}
           className={cn(
-            "inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 py-2 text-xs font-semibold transition-colors",
+            "inline-flex items-center justify-center gap-1 rounded-sm px-2 py-2 text-xs font-semibold transition-colors",
             tab === 1
               ? "bg-emerald-500 text-zinc-950"
               : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           )}
         >
           <span>VPNs</span>
-          <span className="font-mono-num text-[10px]">
-            ({subscriptions.length})
-          </span>
         </button>
 
         <button
@@ -350,13 +349,28 @@ function AdminInner() {
           aria-selected={tab === 2}
           onClick={() => setTab(2)}
           className={cn(
-            "inline-flex items-center justify-center gap-1.5 rounded-sm px-2.5 py-2 text-xs font-semibold transition-colors",
+            "inline-flex items-center justify-center gap-1 rounded-sm px-2 py-2 text-xs font-semibold transition-colors",
             tab === 2
               ? "bg-emerald-500 text-zinc-950"
               : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           )}
         >
-          <span>Settings</span>
+          <span>Plans</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 3}
+          onClick={() => setTab(3)}
+          className={cn(
+            "inline-flex items-center justify-center gap-1 rounded-sm px-2 py-2 text-xs font-semibold transition-colors",
+            tab === 3
+              ? "bg-emerald-500 text-zinc-950"
+              : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          )}
+        >
+          <span>Bank</span>
         </button>
       </div>
 
@@ -423,10 +437,26 @@ function AdminInner() {
               )}
             >
               <span className="flex items-center gap-2.5">
-                <Settings className="h-4 w-4" />
-                Plans & Bank Info
+                <Package className="h-4 w-4" />
+                Plans
               </span>
               <span className="font-mono-num text-xs">{packages.length}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab(3)}
+              className={cn(
+                "flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm font-medium transition-colors",
+                tab === 3
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  : "text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+              )}
+            >
+              <span className="flex items-center gap-2.5">
+                <Building2 className="h-4 w-4" />
+                Bank Details
+              </span>
             </button>
           </nav>
 
@@ -491,8 +521,15 @@ function AdminInner() {
                 />
               )}
               {tab === 2 && (
-                <AdminSettingsTab
+                <AdminPlansTab
                   packages={packages}
+                  getIdToken={getIdToken}
+                  onRefresh={handleRefresh}
+                  onToast={showToast}
+                />
+              )}
+              {tab === 3 && (
+                <AdminBankTab
                   initialBankDetails={bankDetails}
                   onRefresh={handleRefresh}
                   onToast={showToast}

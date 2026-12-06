@@ -85,6 +85,7 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
     monthsParam === 2 || monthsParam === 3 ? monthsParam : 1;
 
   const [remarkCode] = useState<string>(() => generateRemarkCode());
+  const [overrideGb, setOverrideGb] = useState<number | null>(null);
   const [bankReferenceNote, setBankReferenceNote] = useState("");
   const [pkg, setPkg] = useState<VpnPackage | null>(null);
   const [bankDetails, setBankDetails] = useState<BankDetails | null>(null);
@@ -196,8 +197,14 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
     return () => window.clearTimeout(timer);
   }, [copyToast]);
 
-  const parsedGb = gbParam !== null ? Number(gbParam) : pkg?.gbLimit ?? 100;
-  const matchedTier = DATA_TIERS.find((t) => t.gbLimit === parsedGb);
+  const availableTiers = pkg?.pricingTiers?.length
+    ? pkg.pricingTiers
+    : DATA_TIERS;
+  const parsedGb =
+    overrideGb ??
+    (gbParam !== null ? Number(gbParam) : pkg?.recommendedTierGb ?? pkg?.gbLimit ?? 50);
+  const matchedTier =
+    availableTiers.find((t) => t.gbLimit === parsedGb) ?? availableTiers[0];
   const monthlyPrice = matchedTier
     ? matchedTier.priceLkr
     : pkg?.priceLkr ?? 200;
@@ -713,6 +720,38 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
               {pkg.carrier || "Binko"} · {pkg.serverLabel || "SG SERVER"}
             </p>
 
+            {/* Tier Selector on Checkout */}
+            <div className="mt-4">
+              <label
+                htmlFor="checkout-tier-select"
+                className="font-mono-num mb-1.5 block text-[11px] font-bold tracking-[0.08em] text-[var(--text-muted)]"
+              >
+                SELECTED GB TIER
+              </label>
+              <select
+                id="checkout-tier-select"
+                value={parsedGb}
+                disabled={submitting}
+                onChange={(e) => setOverrideGb(Number(e.target.value))}
+                className="font-mono-num w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+              >
+                {availableTiers.map((tier) => {
+                  const isRec = pkg.recommendedTierGb === tier.gbLimit;
+                  return (
+                    <option key={tier.gbLimit} value={tier.gbLimit}>
+                      {tier.label} — LKR {tier.priceLkr}
+                      {isRec ? " (Recommended)" : ""}
+                    </option>
+                  );
+                })}
+              </select>
+              {pkg.ispActivationNote && (
+                <p className="mt-2 rounded-lg border-l-2 border-amber-500 bg-amber-500/10 px-3 py-1.5 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
+                  {pkg.ispActivationNote}
+                </p>
+              )}
+            </div>
+
             <div className="my-5 space-y-2.5 border-y border-dashed border-[var(--border-subtle)] py-4 text-sm">
               <div className="flex items-center justify-between">
                 <span className="text-[var(--text-muted)]">Data Quota</span>
@@ -726,12 +765,6 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
                 <span className="text-[var(--text-muted)]">Validity</span>
                 <span className="font-mono-num font-semibold text-[var(--text-primary)]">
                   {effectiveDays} Days
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[var(--text-muted)]">Devices</span>
-                <span className="font-mono-num font-semibold text-[var(--text-primary)]">
-                  {pkg.deviceLimit} Devices
                 </span>
               </div>
               <div className="flex items-center justify-between">

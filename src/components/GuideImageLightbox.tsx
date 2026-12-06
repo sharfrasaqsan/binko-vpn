@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Maximize2, X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 interface GuideImageLightboxProps {
   src: string;
@@ -19,6 +20,8 @@ export default function GuideImageLightbox({
   variant = "desktop",
 }: GuideImageLightboxProps) {
   const [open, setOpen] = useState(false);
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;

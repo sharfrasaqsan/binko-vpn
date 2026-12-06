@@ -29,6 +29,12 @@ export interface UserProfile {
 
 export type CarrierName = "SLT" | "Airtel" | "Dialog" | "Hutch" | "Mobitel";
 
+export interface PricingTier {
+  label: string;
+  gbLimit: number;
+  priceLkr: number;
+}
+
 export interface VpnPackage {
   id: string;
   name: string;
@@ -36,17 +42,23 @@ export interface VpnPackage {
   carrier?: CarrierName;
   badge?: string;
   serverLabel?: string;
+  validityLabel?: string;
   p2pRestricted?: boolean;
   highlights?: string[];
+  pricingTiers?: PricingTier[];
+  recommendedTierGb?: 50 | 150 | 0;
+  ispActivationNote?: string;
   priceLkr: number;
   /** 0 indicates unlimited data */
   gbLimit: number;
   durationDays: number;
+  /** 0 indicates unlimited devices */
   deviceLimit: number;
   inboundIds: number[];
   active: boolean;
   popular: boolean;
   sortOrder: number;
+  updatedAt?: FirestoreTimestamp;
 }
 
 export interface PackageSnapshot {

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Copy, QrCode, X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 interface QrCodeModalProps {
   open: boolean;
@@ -23,6 +24,8 @@ export default function QrCodeModal({
   onCopy,
 }: QrCodeModalProps) {
   const [mode, setMode] = useState<"sub" | "vless">("sub");
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;

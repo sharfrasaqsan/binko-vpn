@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import type { FirestoreTimestamp, Subscription } from "@/types";
 
 interface AdminSubscriptionsTabProps {
@@ -76,6 +77,8 @@ export default function AdminSubscriptionsTab({
   const [confirmAction, setConfirmAction] =
     useState<PendingConfirmAction | null>(null);
   const [nowMs] = useState(() => Date.now());
+
+  useBodyScrollLock(Boolean(confirmAction));
 
   useEffect(() => {
     if (!confirmAction) return;

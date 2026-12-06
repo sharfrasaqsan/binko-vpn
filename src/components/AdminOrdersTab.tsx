@@ -12,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import type { FirestoreTimestamp, Order, OrderStatus } from "@/types";
 
 interface AdminOrdersTabProps {
@@ -91,6 +92,8 @@ export default function AdminOrdersTab({
   const [slipOrder, setSlipOrder] = useState<Order | null>(null);
   const [rejectMode, setRejectMode] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
+
+  useBodyScrollLock(Boolean(slipOrder));
 
   useEffect(() => {
     if (!slipOrder) return;
