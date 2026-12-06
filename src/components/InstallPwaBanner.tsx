@@ -1,15 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import IconButton from "@mui/material/IconButton";
-import Paper from "@mui/material/Paper";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import CloseIcon from "@mui/icons-material/Close";
-import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
-import IosShareIcon from "@mui/icons-material/IosShare";
+import { Download, Share, X } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -101,106 +93,50 @@ export default function InstallPwaBanner() {
   }
 
   return (
-    <Box
-      sx={{
-        position: "fixed",
-        bottom: { xs: 84, sm: 24 },
-        left: { xs: 16, sm: 24 },
-        right: { xs: 16, sm: "auto" },
-        zIndex: (theme) => theme.zIndex.snackbar,
-        maxWidth: { sm: 380 },
-      }}
-    >
-      <Paper
-        elevation={8}
-        sx={{
-          p: 2,
-          bgcolor: "background.paper",
-          border: "1px solid rgba(56, 189, 248, 0.35)",
-          borderRadius: 3,
-        }}
-      >
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-start" }}>
-          <Box
-            sx={{
-              width: 38,
-              height: 38,
-              borderRadius: 2,
-              flexShrink: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background:
-                "linear-gradient(135deg, rgba(56,189,248,0.2), rgba(99,102,241,0.2))",
-              border: "1px solid rgba(56, 189, 248, 0.3)",
-              color: "primary.main",
-            }}
+    <div className="fixed right-4 bottom-20 left-4 z-40 sm:right-auto sm:bottom-6 sm:left-6 sm:max-w-md">
+      <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 shadow-xl">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/12 text-[var(--accent)]">
+          {showIosHint ? (
+            <Share className="h-4 w-4" />
+          ) : (
+            <Download className="h-4 w-4" />
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold leading-tight text-[var(--text-primary)]">
+            Install Binko App
+          </p>
+          {showIosHint ? (
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              Tap <strong>Share</strong> → <strong>Add to Home Screen</strong>.
+            </p>
+          ) : (
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              Quick access to live usage &amp; VPN configs.
+            </p>
+          )}
+        </div>
+
+        {deferredPrompt && (
+          <button
+            type="button"
+            onClick={handleInstall}
+            className="shrink-0 cursor-pointer rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] dark:text-[#041F15]"
           >
-            {showIosHint ? (
-              <IosShareIcon fontSize="small" />
-            ) : (
-              <DownloadRoundedIcon fontSize="small" />
-            )}
-          </Box>
+            Install App
+          </button>
+        )}
 
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="subtitle2" color="text.primary" sx={{ fontWeight: 700 }}>
-              Install Binko App
-            </Typography>
-            {showIosHint ? (
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: "block", mt: 0.25 }}
-              >
-                Tap <strong>Share</strong> in Safari and choose{" "}
-                <strong>Add to Home Screen</strong> for quick access.
-              </Typography>
-            ) : (
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: "block", mt: 0.25 }}
-              >
-                Add Binko to your device for instant server status &amp; one-tap
-                access.
-              </Typography>
-            )}
-
-            {deferredPrompt && (
-              <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
-                <Button
-                  size="small"
-                  variant="contained"
-                  color="primary"
-                  onClick={handleInstall}
-                  sx={{ py: 0.5, px: 1.75, fontSize: "0.78rem" }}
-                >
-                  Install
-                </Button>
-                <Button
-                  size="small"
-                  variant="text"
-                  color="inherit"
-                  onClick={handleDismiss}
-                  sx={{ py: 0.5, px: 1.25, fontSize: "0.78rem", color: "text.secondary" }}
-                >
-                  Not now
-                </Button>
-              </Stack>
-            )}
-          </Box>
-
-          <IconButton
-            size="small"
-            aria-label="Dismiss install banner"
-            onClick={handleDismiss}
-            sx={{ color: "text.secondary", mt: -0.5, mr: -0.5 }}
-          >
-            <CloseIcon fontSize="small" />
-          </IconButton>
-        </Stack>
-      </Paper>
-    </Box>
+        <button
+          type="button"
+          onClick={handleDismiss}
+          aria-label="Dismiss install banner"
+          className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
   );
 }

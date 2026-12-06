@@ -1,154 +1,227 @@
 "use client";
 
 import Link from "next/link";
-import Alert from "@mui/material/Alert";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import Chip from "@mui/material/Chip";
-import Divider from "@mui/material/Divider";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
+import { RotateCcw } from "lucide-react";
+import { cn } from "@/lib/cn";
 import type { FirestoreTimestamp, Order, OrderStatus } from "@/types";
 
 interface OrdersSectionProps {
   orders: Order[];
 }
 
-function formatOrderDate(value: FirestoreTimestamp | undefined): string {
-  let ms = 0;
-  if (typeof value === "number") ms = value;
-  else if (typeof value === "string") ms = Date.parse(value) || 0;
-  else if (value instanceof Date) ms = value.getTime();
-  else if (value && typeof value === "object" && "toDate" in value) {
-    ms = value.toDate().getTime();
+function formatDate(ts: FirestoreTimestamp | Date | null | undefined): string {
+  if (!ts) return "—";
+  if (ts instanceof Date) return ts.toLocaleDateString();
+  if (typeof ts === "object" && "toDate" in ts && typeof ts.toDate === "function") {
+    return ts.toDate().toLocaleDateString();
   }
-
-  if (!ms) return "Just now";
-  return new Date(ms).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  if (typeof ts === "object" && "seconds" in ts && typeof ts.seconds === "number") {
+    return new Date(ts.seconds * 1000).toLocaleDateString();
+  }
+  return "—";
 }
 
-function getOrderChipProps(status: OrderStatus): {
+function statusPillClasses(status: OrderStatus): {
+  badge: string;
   label: string;
-  color: "warning" | "success" | "error" | "default";
 } {
   switch (status) {
     case "approved":
-      return { label: "Approved", color: "success" };
+      return {
+        badge:
+          "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+        label: "APPROVED",
+      };
     case "rejected":
-      return { label: "Rejected", color: "error" };
-    case "pending":
+      return {
+        badge: "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400",
+        label: "REJECTED",
+      };
     case "processing":
+      return {
+        badge:
+          "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+        label: "PROCESSING",
+      };
+    case "pending":
     default:
-      return { label: "Pending Verification", color: "warning" };
+      return {
+        badge:
+          "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+        label: "PENDING",
+      };
   }
+}
+
+function getRetryHref(order: Order): string {
+  return order.orderType === "renewal" && order.targetSubscriptionId
+    ? `/checkout/${order.packageId}?renew=${encodeURIComponent(order.targetSubscriptionId)}`
+    : `/checkout/${order.packageId}`;
 }
 
 export default function OrdersSection({ orders }: OrdersSectionProps) {
   if (orders.length === 0) {
-    return null;
+    return (
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center">
+        <p className="text-sm text-[var(--text-muted)]">
+          No orders yet. Your bank transfer orders and renewal invoices will appear here.
+        </p>
+      </div>
+    );
   }
 
   return (
-    <Box sx={{ mt: 5 }}>
-      <Typography variant="h5" sx={{ fontWeight: 800, mb: 2 }}>
-        My Orders &amp; Payments
-      </Typography>
+    <div className="space-y-3">
+      {/* Desktop 1px-bordered table */}
+      <div className="hidden overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] md:block">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                <th className="px-4 py-3">Package</th>
+                <th className="px-4 py-3">Reference</th>
+                <th className="px-4 py-3">Amount</th>
+                <th className="px-4 py-3">Date</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-subtle)]">
+              {orders.map((order) => {
+                const statusInfo = statusPillClasses(order.status);
+                const retryHref = getRetryHref(order);
 
-      <Card>
-        <CardContent sx={{ p: 0, "&:last-child": { pb: 0 } }}>
-          {orders.map((order, idx) => {
-            const chip = getOrderChipProps(order.status);
-
-            return (
-              <Box key={order.id}>
-                {idx > 0 && <Divider />}
-                <Box sx={{ p: { xs: 2.5, sm: 3 } }}>
-                  <Stack
-                    direction={{ xs: "column", sm: "row" }}
-                    spacing={1.5}
-                    sx={{
-                      justifyContent: "space-between",
-                      alignItems: { xs: "flex-start", sm: "center" },
-                    }}
+                return (
+                  <tr
+                    key={order.id}
+                    className="transition-colors hover:bg-[var(--bg-inset)]/60"
                   >
-                    <Box>
-                      <Stack
-                        direction="row"
-                        spacing={1}
-                        sx={{ alignItems: "center", flexWrap: "wrap" }}
+                    <td className="px-4 py-3.5 align-top">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          {order.packageSnapshot?.name || "VPN Package"}
+                        </span>
+                        {order.orderType === "renewal" && (
+                          <span className="inline-flex items-center rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                            Renewal
+                          </span>
+                        )}
+                      </div>
+                      {order.status === "rejected" && order.rejectionReason && (
+                        <div className="mt-2 rounded-lg border-l-2 border-red-500 bg-red-500/10 px-3 py-1.5 text-xs text-red-600 dark:text-red-300">
+                          <span className="font-semibold">Rejected:</span>{" "}
+                          {order.rejectionReason}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 align-top font-mono-num text-xs text-[var(--text-muted)]">
+                      {order.bankReference || "—"}
+                    </td>
+                    <td className="px-4 py-3.5 align-top font-mono-num font-semibold text-[var(--text-primary)]">
+                      LKR {order.amountLkr.toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3.5 align-top font-mono-num text-xs text-[var(--text-muted)]">
+                      {formatDate(order.createdAt)}
+                    </td>
+                    <td className="px-4 py-3.5 align-top">
+                      <span
+                        className={cn(
+                          "inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono-num text-[11px] font-semibold tracking-wider",
+                          statusInfo.badge
+                        )}
                       >
-                        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                          {order.packageSnapshot?.name || "VPN Plan"}
-                        </Typography>
-                        <Chip
-                          label={
-                            order.orderType === "renewal" ? "Renewal" : "New"
-                          }
-                          size="small"
-                          variant="outlined"
-                          sx={{ height: 22, fontSize: "0.72rem" }}
-                        />
-                      </Stack>
-                      <Typography variant="caption" color="text.secondary">
-                        Submitted {formatOrderDate(order.createdAt)} • LKR{" "}
-                        {order.amountLkr.toLocaleString("en-US")}
-                        {order.bankReference
-                          ? ` • Ref: ${order.bankReference}`
-                          : ""}
-                      </Typography>
-                    </Box>
-
-                    <Chip
-                      label={chip.label}
-                      color={chip.color}
-                      size="small"
-                    />
-                  </Stack>
-
-                  {order.status === "rejected" && (
-                    <Alert
-                      severity="error"
-                      sx={{ mt: 2 }}
-                      action={
+                        {statusInfo.label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5 text-right align-top">
+                      {order.status === "rejected" ? (
                         <Link
-                          href={
-                            order.orderType === "renewal" &&
-                            order.targetSubscriptionId
-                              ? `/checkout/${order.packageId}?renew=${encodeURIComponent(
-                                  order.targetSubscriptionId
-                                )}`
-                              : `/checkout/${order.packageId}`
-                          }
+                          href={retryHref}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-600 transition-colors hover:bg-red-500/20 dark:text-red-400"
                         >
-                          <Button
-                            size="small"
-                            color="inherit"
-                            startIcon={<ReplayRoundedIcon fontSize="small" />}
-                            sx={{ fontWeight: 700 }}
-                          >
-                            Try Again
-                          </Button>
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Try Again
                         </Link>
-                      }
-                    >
-                      <strong>Reason:</strong>{" "}
-                      {order.rejectionReason ||
-                        "Unable to verify bank receipt. Please re-submit a clear slip."}
-                    </Alert>
+                      ) : (
+                        <span className="font-mono-num text-xs text-[var(--text-muted)]">
+                          —
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Mobile stacked obsidian cards */}
+      <div className="space-y-3 md:hidden">
+        {orders.map((order) => {
+          const statusInfo = statusPillClasses(order.status);
+          const retryHref = getRetryHref(order);
+
+          return (
+            <div
+              key={order.id}
+              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-semibold text-[var(--text-primary)]">
+                      {order.packageSnapshot?.name || "VPN Package"}
+                    </h3>
+                    {order.orderType === "renewal" && (
+                      <span className="inline-flex items-center rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                        Renewal
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 font-mono-num text-xs text-[var(--text-muted)]">
+                    {formatDate(order.createdAt)} · Ref: {order.bankReference || "—"}
+                  </p>
+                </div>
+
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full border px-2.5 py-0.5 font-mono-num text-[10px] font-semibold tracking-wider",
+                    statusInfo.badge
                   )}
-                </Box>
-              </Box>
-            );
-          })}
-        </CardContent>
-      </Card>
-    </Box>
+                >
+                  {statusInfo.label}
+                </span>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3">
+                <span className="text-xs text-[var(--text-muted)]">Amount</span>
+                <span className="font-mono-num text-sm font-bold text-[var(--text-primary)]">
+                  LKR {order.amountLkr.toLocaleString()}
+                </span>
+              </div>
+
+              {order.status === "rejected" && (
+                <div className="mt-3 space-y-2.5">
+                  {order.rejectionReason && (
+                    <div className="rounded-lg border-l-2 border-red-500 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300">
+                      <span className="font-semibold">Reason:</span>{" "}
+                      {order.rejectionReason}
+                    </div>
+                  )}
+                  <Link
+                    href={retryHref}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-600 transition-colors hover:bg-red-500/20 dark:text-red-400"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Try Again
+                  </Link>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }

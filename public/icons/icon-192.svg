@@ -1,35 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192" fill="none">
-  <rect width="192" height="192" rx="44" fill="#090D16" />
-  <rect x="4" y="4" width="184" height="184" rx="40" stroke="url(#binkoBorder)" stroke-width="2.5" stroke-opacity="0.45" />
-
-  <!-- Subtle Bingo-card inner frame -->
-  <rect x="34" y="34" width="124" height="124" rx="28" fill="#111827" stroke="url(#binkoBorder)" stroke-width="3" stroke-opacity="0.65" />
-
-  <!-- Winning diagonal connection line -->
-  <path d="M62 130L96 96L130 62" stroke="url(#binkoLine)" stroke-width="7" stroke-linecap="round" />
-
-  <!-- Non-winning grid dots (3x3 bingo grid) -->
-  <circle cx="62" cy="62" r="9" fill="#334155" />
-  <circle cx="96" cy="62" r="9" fill="#334155" />
-  <circle cx="62" cy="96" r="9" fill="#334155" />
-  <circle cx="130" cy="96" r="9" fill="#334155" />
-  <circle cx="96" cy="130" r="9" fill="#334155" />
-  <circle cx="130" cy="130" r="9" fill="#334155" />
-
-  <!-- Winning diagonal dots (bottom-left -> center -> top-right) -->
-  <circle cx="62" cy="130" r="11" fill="#38BDF8" />
-  <circle cx="96" cy="96" r="13" fill="#090D16" stroke="url(#binkoLine)" stroke-width="5" />
-  <circle cx="96" cy="96" r="5.5" fill="#F8FAFC" />
-  <circle cx="130" cy="62" r="11" fill="#6366F1" />
-
-  <defs>
-    <linearGradient id="binkoBorder" x1="0" y1="0" x2="192" y2="192" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#38BDF8" />
-      <stop offset="1" stop-color="#6366F1" />
-    </linearGradient>
-    <linearGradient id="binkoLine" x1="62" y1="130" x2="130" y2="62" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#38BDF8" />
-      <stop offset="1" stop-color="#6366F1" />
-    </linearGradient>
-  </defs>
+  <rect width="192" height="192" fill="#09090B" />
+  <path d="M44 16H148L176 44V148L148 176H44L16 148V44L44 16Z" fill="#111114" stroke="#27272A" stroke-width="6" />
+  <path d="M54 56H98L124 77L98 92H54" stroke="#F4F4F5" stroke-width="13" stroke-linecap="square" stroke-linejoin="miter" />
+  <path d="M54 100H98L124 115L98 136H54" stroke="#F4F4F5" stroke-width="13" stroke-linecap="square" stroke-linejoin="miter" />
+  <line x1="54" y1="50" x2="54" y2="142" stroke="#F4F4F5" stroke-width="13" stroke-linecap="square" />
+  <circle cx="144" cy="96" r="15" fill="#10B981" />
 </svg>

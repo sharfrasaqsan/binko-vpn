@@ -1,36 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import Chip from "@mui/material/Chip";
-import Dialog from "@mui/material/Dialog";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import Divider from "@mui/material/Divider";
-import FormControl from "@mui/material/FormControl";
-import Grid from "@mui/material/Grid";
-import IconButton from "@mui/material/IconButton";
-import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
-import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
-import DnsRoundedIcon from "@mui/icons-material/DnsRounded";
-import PublicOffRoundedIcon from "@mui/icons-material/PublicOffRounded";
-import ScheduleRoundedIcon from "@mui/icons-material/ScheduleRounded";
-import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
+import { AlertTriangle, ArrowRight, ShieldAlert, X } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import {
-  CARRIER_META,
   DATA_TIERS,
   DURATION_OPTIONS,
   calculatePlanPrice,
 } from "@/lib/catalog";
+import { cn } from "@/lib/cn";
 import type { CarrierName, VpnPackage } from "@/types";
 
 const CARRIERS: CarrierName[] = ["SLT", "Airtel", "Dialog", "Hutch", "Mobitel"];
@@ -45,10 +25,20 @@ export default function PackageStore({
   renewSubscriptionId,
 }: PackageStoreProps) {
   const router = useRouter();
+  const { isAdmin } = useAuth();
   const [selectedCarrier, setSelectedCarrier] = useState<CarrierName>("SLT");
   const [activePkg, setActivePkg] = useState<VpnPackage | null>(null);
   const [selectedGb, setSelectedGb] = useState<number>(100);
   const [selectedMonths, setSelectedMonths] = useState<1 | 2 | 3>(1);
+
+  useEffect(() => {
+    if (!activePkg) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActivePkg(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activePkg]);
 
   const visiblePackages = useMemo(() => {
     const byCarrier = packages.filter((p) => p.carrier === selectedCarrier);
@@ -61,6 +51,7 @@ export default function PackageStore({
   const pricing = calculatePlanPrice(currentTier.priceLkr, selectedMonths);
 
   const handleOpenModal = (pkg: VpnPackage) => {
+    if (isAdmin) return;
     setActivePkg(pkg);
     setSelectedGb(pkg.gbLimit || 100);
     setSelectedMonths(1);
@@ -79,539 +70,330 @@ export default function PackageStore({
   };
 
   return (
-    <Box>
-      {/* Carrier Pill Selector */}
-      <Stack
-        direction="row"
-        spacing={1}
-        sx={{
-          justifyContent: "center",
-          flexWrap: "wrap",
-          gap: 1,
-          mb: 4.5,
-        }}
-      >
-        <Box
-          sx={{
-            display: "inline-flex",
-            flexWrap: "wrap",
-            justifyContent: "center",
-            gap: 0.75,
-            p: 0.75,
-            borderRadius: 999,
-            bgcolor: "background.paper",
-            border: "1px solid",
-            borderColor: "divider",
-          }}
+    <div>
+      {isAdmin && (
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="h-4 w-4 shrink-0 text-amber-500" />
+            <span>
+              <strong>Admin Management Mode:</strong> Purchasing is disabled for
+              admin accounts.
+            </span>
+          </div>
+          <Link
+            href="/admin"
+            className="font-mono-num rounded-md border border-amber-500/40 bg-amber-500/15 px-3 py-1 font-semibold hover:bg-amber-500/25"
+          >
+            Go to Admin Console →
+          </Link>
+        </div>
+      )}
+
+      {/* Segmented Carrier Filter Bar */}
+      <div className="mb-10 flex justify-center">
+        <div
+          role="tablist"
+          aria-label="Select ISP Carrier"
+          className="inline-flex flex-wrap justify-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
         >
           {CARRIERS.map((carrier) => {
-            const meta = CARRIER_META[carrier];
             const isSelected = selectedCarrier === carrier;
             return (
-              <Button
+              <button
                 key={carrier}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
                 onClick={() => setSelectedCarrier(carrier)}
-                size="small"
-                sx={{
-                  borderRadius: 999,
-                  px: 2.25,
-                  py: 0.8,
-                  color: isSelected ? "text.primary" : "text.secondary",
-                  bgcolor: isSelected ? meta.glow : "transparent",
-                  border: "1px solid",
-                  borderColor: isSelected ? meta.accent : "transparent",
-                  fontWeight: isSelected ? 700 : 600,
-                  gap: 1,
-                  "&:hover": {
-                    bgcolor: meta.glow,
-                    color: "text.primary",
-                  },
-                }}
+                className={cn(
+                  "cursor-pointer rounded-lg px-4 py-2 text-sm transition-colors",
+                  isSelected
+                    ? "bg-emerald-500 font-semibold text-zinc-950"
+                    : "font-medium text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+                )}
               >
-                <Box
-                  component="span"
-                  sx={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: "50%",
-                    bgcolor: meta.accent,
-                  }}
-                />
-                {meta.label}
-              </Button>
+                {carrier}
+              </button>
             );
           })}
-        </Box>
-      </Stack>
+        </div>
+      </div>
 
-      {/* Carrier Package Cards */}
-      <Grid container spacing={3} sx={{ alignItems: "stretch" }}>
+      {/* Spec-Sheet Pricing Cards */}
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {visiblePackages.map((pkg) => {
           const carrier = pkg.carrier ?? "SLT";
-          const meta = CARRIER_META[carrier];
-          const badgeLabel = pkg.badge || (pkg.popular ? "Popular" : undefined);
+          const protocolLabel = pkg.inboundIds?.includes(2)
+            ? "VLESS :8443"
+            : "VLESS :443";
+          const quotaLabel =
+            pkg.gbLimit === 0 ? "UNLIMITED" : `${pkg.gbLimit} GB`;
+          const highlightsText =
+            pkg.highlights && pkg.highlights.length > 0
+              ? pkg.highlights.slice(0, 3).join(" · ")
+              : pkg.description;
 
           return (
-            <Grid key={pkg.id} size={{ xs: 12, sm: 6, lg: 4 }}>
-              <Card
-                sx={{
-                  height: "100%",
-                  display: "flex",
-                  flexDirection: "column",
-                  overflow: "hidden",
-                  position: "relative",
-                  borderColor: pkg.popular ? meta.accent : "divider",
-                  "&:hover": {
-                    borderColor: meta.accent,
-                    transform: "translateY(-3px)",
-                    boxShadow: `0 12px 32px ${meta.glow}`,
-                  },
-                }}
-              >
-                {/* Carrier Gradient Header Banner */}
-                <Box
-                  sx={{
-                    px: 2.5,
-                    py: 2,
-                    background: `linear-gradient(135deg, ${meta.glow} 0%, transparent 75%)`,
-                    borderBottom: "1px solid",
-                    borderColor: "divider",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                  }}
-                >
-                  <Box
-                    sx={{
-                      px: 1.5,
-                      py: 0.6,
-                      borderRadius: 2,
-                      bgcolor: "background.default",
-                      border: "1px solid",
-                      borderColor: meta.accent,
-                      fontWeight: 800,
-                      fontSize: "0.78rem",
-                      letterSpacing: 0.5,
-                      color: meta.accent,
-                    }}
-                  >
-                    {carrier.toUpperCase()}
-                  </Box>
+            <div
+              key={pkg.id}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border bg-[var(--bg-surface)] p-5 transition-colors",
+                pkg.popular
+                  ? "border-emerald-500/60 border-t-2 border-t-emerald-500 hover:border-emerald-500"
+                  : "border-[var(--border-subtle)] hover:border-[var(--border-hover)]"
+              )}
+            >
+              <div>
+                {/* Top Row: IN STOCK + Optional POPULAR */}
+                <div className="mb-4 flex min-h-[24px] items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="pulse-dot" />
+                    <span className="font-mono-num text-[11px] font-bold tracking-[0.06em] text-[var(--accent)]">
+                      IN STOCK
+                    </span>
+                  </div>
 
-                  <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                    {badgeLabel && (
-                      <Chip
-                        label={badgeLabel}
-                        size="small"
-                        color="primary"
-                        variant="outlined"
-                        sx={{ height: 22, fontSize: "0.7rem" }}
-                      />
-                    )}
-                    <Chip
-                      label="ACTIVE"
-                      size="small"
-                      sx={{
-                        height: 22,
-                        fontSize: "0.68rem",
-                        fontWeight: 700,
-                        bgcolor: "rgba(16, 185, 129, 0.14)",
-                        color: "#10B981",
-                        border: "1px solid rgba(16, 185, 129, 0.35)",
-                      }}
-                    />
-                  </Stack>
-                </Box>
+                  {pkg.popular && (
+                    <span className="font-mono-num rounded-md border border-amber-500/45 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold tracking-[0.04em] text-[var(--warning)]">
+                      POPULAR
+                    </span>
+                  )}
+                </div>
 
-                <CardContent
-                  sx={{
-                    p: 2.75,
-                    flex: 1,
-                    display: "flex",
-                    flexDirection: "column",
-                  }}
-                >
-                  <Typography
-                    variant="subtitle1"
-                    sx={{ fontWeight: 800, mb: 1.75, minHeight: 48 }}
-                  >
+                {/* Header: Title + Mono Subtitle */}
+                <div className="mb-5">
+                  <h3 className="font-display min-h-[44px] text-lg font-bold leading-snug text-[var(--text-primary)]">
                     {pkg.name}
-                  </Typography>
+                  </h3>
+                  <p className="font-mono-num mt-1.5 text-[11px] tracking-[0.04em] text-[var(--text-muted)]">
+                    {carrier.toUpperCase()} · {pkg.serverLabel || "SG SERVER"} ·{" "}
+                    {pkg.p2pRestricted === false ? "P2P OK" : "NO TORRENT"}
+                  </p>
+                </div>
 
-                  {/* Spec rows */}
-                  <Stack spacing={1} sx={{ mb: 2.25 }}>
-                    <Stack
-                      direction="row"
-                      sx={{
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                      }}
+                {/* 2x2 Inset Spec Grid */}
+                <div className="mb-4 grid grid-cols-2 gap-2.5">
+                  {[
+                    { label: "DATA QUOTA", value: quotaLabel },
+                    { label: "VALIDITY", value: `${pkg.durationDays} Days` },
+                    { label: "DEVICES", value: `${pkg.deviceLimit} Devices` },
+                    { label: "PROTOCOL", value: protocolLabel },
+                  ].map((spec) => (
+                    <div
+                      key={spec.label}
+                      className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-3"
                     >
-                      <Stack
-                        direction="row"
-                        spacing={0.75}
-                        sx={{ alignItems: "center", color: "text.secondary" }}
-                      >
-                        <DnsRoundedIcon sx={{ fontSize: 15 }} />
-                        <Typography variant="caption">Server</Typography>
-                      </Stack>
-                      <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                        {pkg.serverLabel || "SG SERVER"}
-                      </Typography>
-                    </Stack>
+                      <p className="font-mono-num mb-0.5 text-[10px] tracking-[0.06em] text-[var(--text-muted)]">
+                        {spec.label}
+                      </p>
+                      <p className="font-mono-num text-[13px] font-bold text-[var(--text-primary)]">
+                        {spec.value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
 
-                    <Stack
-                      direction="row"
-                      sx={{
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                      }}
-                    >
-                      <Stack
-                        direction="row"
-                        spacing={0.75}
-                        sx={{ alignItems: "center", color: "text.secondary" }}
-                      >
-                        <ScheduleRoundedIcon sx={{ fontSize: 15 }} />
-                        <Typography variant="caption">Validity</Typography>
-                      </Stack>
-                      <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                        1 Month
-                      </Typography>
-                    </Stack>
+                {/* Tight Muted Perks Footer */}
+                <p className="mb-5 line-clamp-2 text-xs leading-relaxed text-[var(--text-muted)]">
+                  {highlightsText}
+                </p>
+              </div>
 
-                    <Stack
-                      direction="row"
-                      sx={{
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                      }}
-                    >
-                      <Stack
-                        direction="row"
-                        spacing={0.75}
-                        sx={{ alignItems: "center", color: "text.secondary" }}
-                      >
-                        <PublicOffRoundedIcon sx={{ fontSize: 15 }} />
-                        <Typography variant="caption">P2P / Torrent</Typography>
-                      </Stack>
-                      <Typography
-                        variant="caption"
-                        sx={{ fontWeight: 700, color: "warning.main" }}
-                      >
-                        {pkg.p2pRestricted === false ? "Allowed" : "Restricted"}
-                      </Typography>
-                    </Stack>
-                  </Stack>
+              {/* Bottom Action Row */}
+              <div className="border-t border-[var(--border-subtle)] pt-4">
+                <div className="mb-3.5 flex items-baseline justify-between">
+                  <span className="font-mono-num text-[11px] text-[var(--text-muted)]">
+                    STARTS AT
+                  </span>
+                  <div>
+                    <span className="font-mono-num text-xl font-bold text-[var(--text-primary)]">
+                      LKR {pkg.priceLkr.toLocaleString("en-US")}
+                    </span>
+                    <span className="font-mono-num ml-1 text-xs text-[var(--text-muted)]">
+                      / {pkg.durationDays}d
+                    </span>
+                  </div>
+                </div>
 
-                  {/* Feature Pills */}
-                  <Grid container spacing={1} sx={{ mb: 3, flex: 1 }}>
-                    {(pkg.highlights && pkg.highlights.length > 0
-                      ? pkg.highlights
-                      : ["No Speed Limit", "Unlimited Device Login"]
-                    ).map((item) => (
-                      <Grid key={item} size={{ xs: 12, sm: 6 }}>
-                        <Box
-                          sx={{
-                            px: 1.25,
-                            py: 0.75,
-                            borderRadius: 1.5,
-                            bgcolor: "background.default",
-                            border: "1px solid",
-                            borderColor: "divider",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 0.75,
-                            height: "100%",
-                          }}
-                        >
-                          <CheckRoundedIcon
-                            sx={{
-                              fontSize: 14,
-                              color: "success.main",
-                              flexShrink: 0,
-                            }}
-                          />
-                          <Typography
-                            variant="caption"
-                            noWrap
-                            title={item}
-                            sx={{ fontSize: "0.72rem" }}
-                          >
-                            {item}
-                          </Typography>
-                        </Box>
-                      </Grid>
-                    ))}
-                  </Grid>
-
-                  <Divider sx={{ mb: 2 }} />
-
-                  {/* Price & Buy Now */}
-                  <Stack
-                    direction="row"
-                    sx={{
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                    }}
-                  >
-                    <Box>
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{
-                          display: "block",
-                          fontSize: "0.65rem",
-                          letterSpacing: 0.8,
-                        }}
-                      >
-                        FROM
-                      </Typography>
-                      <Typography variant="h6" sx={{ fontWeight: 800 }}>
-                        LKR {pkg.priceLkr}
-                      </Typography>
-                    </Box>
-
-                    <Button
-                      variant="contained"
-                      color="primary"
-                      endIcon={<ArrowForwardRoundedIcon fontSize="small" />}
-                      onClick={() => handleOpenModal(pkg)}
-                      sx={{ px: 2.25 }}
-                    >
-                      {renewSubscriptionId ? "Renew" : "Buy Now"}
-                    </Button>
-                  </Stack>
-                </CardContent>
-              </Card>
-            </Grid>
+                <button
+                  type="button"
+                  disabled={isAdmin}
+                  onClick={() => handleOpenModal(pkg)}
+                  className={cn(
+                    "inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors",
+                    isAdmin
+                      ? "cursor-not-allowed border border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-muted)] opacity-60"
+                      : pkg.popular
+                      ? "cursor-pointer bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
+                      : "cursor-pointer border border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-primary)] hover:border-emerald-500 hover:bg-emerald-500 hover:text-zinc-950"
+                  )}
+                >
+                  <span>
+                    {isAdmin
+                      ? "Admin View Only"
+                      : renewSubscriptionId
+                      ? "Renew with Plan"
+                      : "Order Plan"}
+                  </span>
+                  {!isAdmin && <ArrowRight className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
           );
         })}
-      </Grid>
+      </div>
 
-      {/* Select Package & Duration Modal */}
-      <Dialog
-        open={Boolean(activePkg)}
-        onClose={() => setActivePkg(null)}
-        maxWidth="xs"
-        fullWidth
-      >
-        {activePkg && (
-          <>
-            <DialogTitle
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                fontWeight: 800,
-                pb: 1,
-              }}
-            >
-              Select Package
-              <IconButton
-                size="small"
+      {/* Configure Plan Modal */}
+      {activePkg && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="configure-plan-title"
+        >
+          <div
+            className="fixed inset-0 bg-black/70 backdrop-blur-xs"
+            onClick={() => setActivePkg(null)}
+          />
+
+          <div className="relative z-10 w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h3
+                id="configure-plan-title"
+                className="font-display text-lg font-bold text-[var(--text-primary)]"
+              >
+                Configure Plan
+              </h3>
+              <button
+                type="button"
                 onClick={() => setActivePkg(null)}
                 aria-label="Close package modal"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
               >
-                <CloseRoundedIcon fontSize="small" />
-              </IconButton>
-            </DialogTitle>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
 
-            <DialogContent>
-              <Stack spacing={2.5} sx={{ pt: 1 }}>
-                {/* Package Summary */}
-                <Box>
-                  <Typography variant="h6" sx={{ fontWeight: 800 }}>
-                    {activePkg.name}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {activePkg.carrier || "Binko"} •{" "}
-                    {activePkg.serverLabel || "SG SERVER"} • 1 Month Base
-                  </Typography>
+            <div className="space-y-5">
+              {/* Summary */}
+              <div>
+                <p className="font-display text-base font-bold text-[var(--text-primary)]">
+                  {activePkg.name}
+                </p>
+                <p className="font-mono-num mt-0.5 text-[11px] text-[var(--text-muted)]">
+                  {activePkg.carrier || "Binko"} ·{" "}
+                  {activePkg.serverLabel || "SG SERVER"} ·{" "}
+                  {activePkg.durationDays}D BASE
+                </p>
+                <div className="mt-2 inline-flex items-center gap-1.5 text-[var(--warning)]">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  <span className="font-mono-num text-[11px] font-bold">
+                    NO TORRENT / P2P RESTRICTED
+                  </span>
+                </div>
+              </div>
 
-                  <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "center" }}>
-                    <WarningAmberRoundedIcon
-                      sx={{ fontSize: 16, color: "warning.main" }}
-                    />
-                    <Typography variant="caption" color="warning.main" sx={{ fontWeight: 700 }}>
-                      No Torrent
-                    </Typography>
-                  </Stack>
+              <div className="border-t border-[var(--border-subtle)]" />
 
-                  <Stack spacing={0.5} sx={{ mt: 1.5 }}>
-                    {(activePkg.highlights || []).map((h) => (
-                      <Typography
-                        key={h}
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ display: "block" }}
-                      >
-                        • {h}
-                      </Typography>
-                    ))}
-                  </Stack>
-                </Box>
-
-                <Divider />
-
-                {/* Data Package Selector */}
-                <Box>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ fontWeight: 700, letterSpacing: 0.8, display: "block", mb: 1 }}
-                  >
-                    DATA PACKAGE
-                  </Typography>
-                  <FormControl fullWidth size="small">
-                    <Select
-                      value={selectedGb}
-                      onChange={(e) => setSelectedGb(Number(e.target.value))}
-                    >
-                      {DATA_TIERS.map((tier) => (
-                        <MenuItem key={tier.gbLimit} value={tier.gbLimit}>
-                          <Stack
-                            direction="row"
-                            sx={{
-                              width: "100%",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                            }}
-                          >
-                            <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                              {tier.label}
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary">
-                              LKR {tier.priceLkr}
-                            </Typography>
-                          </Stack>
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                </Box>
-
-                {/* Duration Selector */}
-                <Box>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ fontWeight: 700, letterSpacing: 0.8, display: "block", mb: 1 }}
-                  >
-                    HOW LONG
-                  </Typography>
-                  <Grid container spacing={1}>
-                    {DURATION_OPTIONS.map((opt) => {
-                      const calc = calculatePlanPrice(
-                        currentTier.priceLkr,
-                        opt.months
-                      );
-                      const isSelected = selectedMonths === opt.months;
-                      return (
-                        <Grid key={opt.months} size={{ xs: 4 }}>
-                          <Box
-                            onClick={() => setSelectedMonths(opt.months)}
-                            sx={{
-                              p: 1.25,
-                              borderRadius: 2,
-                              border: "1.5px solid",
-                              borderColor: isSelected
-                                ? "primary.main"
-                                : "divider",
-                              bgcolor: isSelected
-                                ? "rgba(56, 189, 248, 0.08)"
-                                : "background.default",
-                              cursor: "pointer",
-                              height: "100%",
-                            }}
-                          >
-                            <Typography
-                              variant="caption"
-                              sx={{ fontWeight: 700, display: "block" }}
-                            >
-                              {opt.label}
-                            </Typography>
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                              sx={{ display: "block" }}
-                            >
-                              LKR {calc.total}
-                            </Typography>
-                            <Typography
-                              variant="caption"
-                              sx={{
-                                fontSize: "0.68rem",
-                                color:
-                                  opt.discountPercent > 0
-                                    ? "success.main"
-                                    : "text.secondary",
-                                fontWeight: opt.discountPercent > 0 ? 700 : 400,
-                              }}
-                            >
-                              {opt.discountPercent > 0
-                                ? `-${opt.discountPercent}% • save ${calc.discount}`
-                                : `${opt.days} days`}
-                            </Typography>
-                          </Box>
-                        </Grid>
-                      );
-                    })}
-                  </Grid>
-                </Box>
-
-                <Divider />
-
-                {/* Total Breakdown */}
-                <Stack spacing={0.75}>
-                  <Stack
-                    direction="row"
-                    sx={{ justifyContent: "space-between", alignItems: "center" }}
-                  >
-                    <Typography variant="body2" color="text.secondary">
-                      Subtotal
-                    </Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                      {pricing.total} LKR
-                    </Typography>
-                  </Stack>
-                  <Stack
-                    direction="row"
-                    sx={{
-                      justifyContent: "space-between",
-                      alignItems: "baseline",
-                    }}
-                  >
-                    <Typography variant="caption" color="text.secondary">
-                      TOTAL
-                    </Typography>
-                    <Typography variant="h4" sx={{ fontWeight: 800 }}>
-                      {pricing.total}{" "}
-                      <Typography
-                        component="span"
-                        variant="caption"
-                        color="text.secondary"
-                      >
-                        LKR
-                      </Typography>
-                    </Typography>
-                  </Stack>
-                </Stack>
-
-                <Button
-                  variant="contained"
-                  color="primary"
-                  size="large"
-                  fullWidth
-                  onClick={handleProceed}
+              {/* Data Tier Selector */}
+              <div>
+                <label
+                  htmlFor="data-tier-select"
+                  className="font-mono-num mb-2 block text-[11px] font-bold tracking-[0.08em] text-[var(--text-muted)]"
                 >
-                  Proceed to Payment
-                </Button>
-              </Stack>
-            </DialogContent>
-          </>
-        )}
-      </Dialog>
-    </Box>
+                  DATA PACKAGE
+                </label>
+                <select
+                  id="data-tier-select"
+                  value={selectedGb}
+                  onChange={(e) => setSelectedGb(Number(e.target.value))}
+                  className="font-mono-num w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3 py-2.5 text-sm font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+                >
+                  {DATA_TIERS.map((tier) => (
+                    <option key={tier.gbLimit} value={tier.gbLimit}>
+                      {tier.label} — LKR {tier.priceLkr}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Duration Selector */}
+              <div>
+                <p className="font-mono-num mb-2 text-[11px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+                  DURATION
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  {DURATION_OPTIONS.map((opt) => {
+                    const calc = calculatePlanPrice(
+                      currentTier.priceLkr,
+                      opt.months
+                    );
+                    const isSelected = selectedMonths === opt.months;
+                    return (
+                      <button
+                        key={opt.months}
+                        type="button"
+                        onClick={() => setSelectedMonths(opt.months)}
+                        className={cn(
+                          "cursor-pointer rounded-lg border p-2.5 text-left transition-colors",
+                          isSelected
+                            ? "border-[var(--accent)] bg-emerald-500/10"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-inset)] hover:border-[var(--border-hover)]"
+                        )}
+                      >
+                        <p className="text-xs font-bold text-[var(--text-primary)]">
+                          {opt.label}
+                        </p>
+                        <p className="font-mono-num mt-0.5 text-xs text-[var(--text-muted)]">
+                          LKR {calc.total}
+                        </p>
+                        <p
+                          className={cn(
+                            "font-mono-num mt-1 text-[10px]",
+                            opt.discountPercent > 0
+                              ? "font-bold text-[var(--accent)]"
+                              : "text-[var(--text-muted)]"
+                          )}
+                        >
+                          {opt.discountPercent > 0
+                            ? `-${opt.discountPercent}% · SAVE ${calc.discount}`
+                            : `${opt.days} DAYS`}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="border-t border-[var(--border-subtle)]" />
+
+              {/* Total */}
+              <div className="flex items-baseline justify-between">
+                <span className="font-mono-num text-xs text-[var(--text-muted)]">
+                  TOTAL
+                </span>
+                <div>
+                  <span className="font-mono-num text-3xl font-bold text-[var(--accent)]">
+                    {pricing.total}
+                  </span>
+                  <span className="font-mono-num ml-1.5 text-xs text-[var(--text-muted)]">
+                    LKR
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleProceed}
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+              >
+                <span>Proceed to Payment</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

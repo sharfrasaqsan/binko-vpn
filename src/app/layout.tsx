@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { Plus_Jakarta_Sans } from "next/font/google";
-import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
+import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import ThemeProvider from "@/components/ThemeProvider";
 import { AuthProvider } from "@/context/AuthContext";
@@ -10,20 +9,36 @@ import Footer from "@/components/Footer";
 import SupportFab from "@/components/SupportFab";
 import PwaRegister from "@/components/PwaRegister";
 import InstallPwaBanner from "@/components/InstallPwaBanner";
+import {
+  JsonLd,
+  SITE_URL,
+  buildOrganizationSchema,
+  buildWebsiteSchema,
+} from "@/lib/seo";
 
-const plusJakartaSans = Plus_Jakarta_Sans({
+const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-plus-jakarta-sans",
+  weight: ["500", "600", "700"],
+  variable: "--font-space-grotesk",
   display: "swap",
 });
 
-const siteUrl = (
-  process.env.NEXT_PUBLIC_SITE_URL || "https://binko.com.lk"
-).replace(/\/$/, "");
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Binko VPN — Fast, Private WireGuard & VLESS VPN",
     template: "%s | Binko VPN",
@@ -45,7 +60,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: siteUrl,
+    url: SITE_URL,
     siteName: "Binko VPN",
     title: "Binko VPN — Fast, Private WireGuard & VLESS VPN",
     description:
@@ -79,8 +94,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#090D16" },
-    { media: "(prefers-color-scheme: light)", color: "#F8FAFC" },
+    { media: "(prefers-color-scheme: dark)", color: "#09090B" },
+    { media: "(prefers-color-scheme: light)", color: "#FAFAFA" },
   ],
   colorScheme: "dark light",
   width: "device-width",
@@ -95,17 +110,22 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={plusJakartaSans.variable}
+      className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body>
-        <InitColorSchemeScript attribute="class" defaultMode="dark" />
+      <body className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased">
+        <JsonLd
+          data={{
+            "@context": "https://schema.org",
+            "@graph": [buildOrganizationSchema(), buildWebsiteSchema()],
+          }}
+        />
         <ThemeProvider>
           <AuthProvider>
-            <Suspense fallback={<div style={{ height: 72 }} />}>
+            <Suspense fallback={<div className="h-[68px]" />}>
               <Navbar />
             </Suspense>
-            <main style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+            <main className="flex flex-1 flex-col">
               {children}
             </main>
             <Footer />

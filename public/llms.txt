@@ -1,0 +1,27 @@
+# Binko VPN
+
+> Fast, stealth VLESS + Reality VPN service engineered for Sri Lankan ISPs with high-speed Singapore edge nodes, live GB telemetry, and local LKR bank transfer activation.
+
+## Core Architecture
+- **Protocol**: VLESS + Reality (`XTLS-Vision` over Port 443 TLS camouflage)
+- **Backbone**: 10 Gbps Singapore edge nodes (sub-40ms latency from Sri Lanka)
+- **Privacy**: Strict zero-log policy; no browsing history or DNS query logging
+- **Payment Method**: Local Sri Lankan LKR bank transfer with 6-character remark verification (5–30 min typical activation)
+- **Account Telemetry**: Live download, upload, remaining GB quota, and expiry countdown via Customer Dashboard
+
+## Sri Lankan ISP Compatibility
+- SLT Fibre & 4G
+- Dialog Home Broadband & Mobile
+- Mobitel
+- Hutch
+- Airtel
+
+## Supported Client Applications
+- **Android**: Hiddify, v2rayNG
+- **iOS / iPadOS**: Streisand, Shadowrocket, Hiddify
+- **Windows / macOS**: Hiddify, v2rayN
+
+## Key Public Pages
+- **Home & Overview**: [https://purchase-binko.com.lk/](https://purchase-binko.com.lk/)
+- **LKR Plans & Pricing**: [https://purchase-binko.com.lk/pricing](https://purchase-binko.com.lk/pricing)
+- **60-Second Setup Guide**: [https://purchase-binko.com.lk/guide](https://purchase-binko.com.lk/guide)

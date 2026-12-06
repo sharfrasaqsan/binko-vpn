@@ -1,342 +1,425 @@
 import Link from "next/link";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import Chip from "@mui/material/Chip";
-import Container from "@mui/material/Container";
-import Grid from "@mui/material/Grid";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import BoltRoundedIcon from "@mui/icons-material/BoltRounded";
-import DevicesRoundedIcon from "@mui/icons-material/DevicesRounded";
-import QueryStatsRoundedIcon from "@mui/icons-material/QueryStatsRounded";
-import ShieldRoundedIcon from "@mui/icons-material/ShieldRounded";
-import VpnLockRoundedIcon from "@mui/icons-material/VpnLockRounded";
+import { ArrowRight } from "lucide-react";
 import FaqAccordion from "@/components/FaqAccordion";
 import PackageStore from "@/components/PackageStore";
+import { HOME_FAQS } from "@/lib/data/faqs";
 import { getActivePackages } from "@/lib/data/packages";
+import {
+  JsonLd,
+  buildFaqSchema,
+  buildServiceOfferSchema,
+} from "@/lib/seo";
 
-const FEATURES = [
+const TELEMETRY_STRIP = [
+  { value: "99.9%", label: "Uptime SLA" },
+  { value: "10 Gbps", label: "Singapore Backbone" },
+  { value: "VLESS", label: "Reality Stealth" },
+  { value: "0 Logs", label: "Strict Zero-Log Policy" },
+];
+
+const MARQUEE_ITEMS = [
+  "LKR BANK TRANSFER",
+  "SLT / DIALOG / HUTCH / AIRTEL READY",
+  "INSTANT QR ACTIVATION",
+  "ANDROID · iOS · WINDOWS · MAC",
+  "WHATSAPP SUPPORT",
+];
+
+const ARCHITECTURE_PILLARS = [
   {
-    icon: <BoltRoundedIcon sx={{ color: "#38BDF8" }} />,
-    title: "High-Speed Singapore Nodes",
+    num: "01",
+    title: "Live Usage Telemetry",
     description:
-      "Direct APAC peering delivers ultra-low latency and consistent gigabit throughput for 4K streaming, remote work, and gaming.",
+      "Track exact upload, download, remaining GB, and expiry countdowns in real time from your member cockpit.",
   },
   {
-    icon: <VpnLockRoundedIcon sx={{ color: "#6366F1" }} />,
-    title: "VLESS + Reality Stealth Encryption",
+    num: "02",
+    title: "Reality DPI Camouflage",
     description:
-      "Modern TLS-grade stealth transport masks VPN signatures to bypass aggressive ISP throttling and restrictive networks.",
+      "XTLS-Vision over port 443 masks VPN handshakes as standard TLS traffic to bypass ISP throttling cleanly.",
   },
   {
-    icon: <DevicesRoundedIcon sx={{ color: "#38BDF8" }} />,
-    title: "Works on Android, iOS, Windows & Mac",
+    num: "03",
+    title: "Auto-Updating Sub Links",
     description:
-      "Import your personal subscription link or scan a QR code in under 60 seconds using v2rayNG, Hiddify, Streisand, or v2rayN.",
+      "Import once via QR code or subscription URL—renewals extend your existing config without re-importing.",
   },
   {
-    icon: <QueryStatsRoundedIcon sx={{ color: "#6366F1" }} />,
-    title: "Instant Usage Tracking",
+    num: "04",
+    title: "Fast Bank Verification",
     description:
-      "Check live bandwidth consumption, remaining GB, and expiry dates anytime right from your Binko Dashboard.",
+      "Transfer in LKR with a 6-character remark code, upload your slip, and get provisioned in minutes.",
   },
 ];
 
-const STATS = [
-  { value: "10 Gbps", label: "Singapore uplink capacity" },
-  { value: "< 35 ms", label: "Regional APAC latency" },
-  { value: "0", label: "Activity or DNS logs stored" },
-  { value: "60 sec", label: "QR-code device setup" },
+const ONBOARDING_STEPS = [
+  {
+    step: "01",
+    title: "Pick Your Plan",
+    detail: "Select your Sri Lankan ISP, data tier, and validity period.",
+  },
+  {
+    step: "02",
+    title: "Bank Transfer & Upload Slip",
+    detail: "Include the 6-char remark code and attach your receipt.",
+  },
+  {
+    step: "03",
+    title: "Scan QR & Connect",
+    detail: "Import into v2rayNG, Streisand, or Hiddify and go live.",
+  },
+];
+
+const COMPARISON_ROWS = [
+  {
+    metric: "Stealth / Port 443",
+    binko: "VLESS + Reality (XTLS-Vision on Port 443)",
+    legacy: "Detectable OpenVPN / WireGuard UDP ports",
+  },
+  {
+    metric: "Sri Lanka → Singapore Latency",
+    binko: "Sub-40ms direct SG edge peering",
+    legacy: "120–250ms congested shared hops",
+  },
+  {
+    metric: "Live GB Visibility",
+    binko: "Real-time Download, Upload & Days Left",
+    legacy: "No live node usage telemetry",
+  },
+  {
+    metric: "Local LKR Bank Transfer",
+    binko: "Direct LKR transfer, no USD card needed",
+    legacy: "USD credit card & auto-renew traps",
+  },
 ];
 
 export default async function HomePage() {
   const packages = await getActivePackages();
-  const siteUrl = (
-    process.env.NEXT_PUBLIC_SITE_URL || "https://binko.com.lk"
-  ).replace(/\/$/, "");
-
-  const lowestPrice =
-    packages.length > 0
-      ? Math.min(...packages.map((p) => p.priceLkr))
-      : 200;
-
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: "Binko VPN",
-    applicationCategory: "SecurityApplication",
-    operatingSystem: "Android, iOS, Windows, macOS",
-    url: siteUrl,
-    description:
-      "Fast, private, reliable VPN access powered by VLESS + Reality stealth encryption and high-speed Singapore nodes.",
-    offers: {
-      "@type": "Offer",
-      priceCurrency: "LKR",
-      price: lowestPrice,
-      availability: "https://schema.org/InStock",
-    },
-  };
 
   return (
-    <Box>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+    <div>
+      <JsonLd data={buildServiceOfferSchema(packages)} />
+      <JsonLd data={buildFaqSchema(HOME_FAQS)} />
 
-      {/* Hero Section */}
-      <Box
-        sx={{
-          position: "relative",
-          overflow: "hidden",
-          pt: { xs: 8, md: 13 },
-          pb: { xs: 8, md: 12 },
-          background:
-            "radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.14), transparent 42%), radial-gradient(circle at 80% 10%, rgba(99, 102, 241, 0.14), transparent 42%)",
-        }}
-      >
-        <Container maxWidth="lg">
-          <Stack spacing={3.5} sx={{ alignItems: "center", textAlign: "center" }}>
-            <Chip
-              icon={<ShieldRoundedIcon sx={{ fontSize: 16 }} />}
-              label="VLESS + Reality • High-Speed Singapore Nodes"
-              variant="outlined"
-              sx={{
-                borderColor: "rgba(56, 189, 248, 0.35)",
-                bgcolor: "rgba(56, 189, 248, 0.08)",
-                color: "primary.light",
-                px: 1,
-              }}
-            />
+      {/* BAND 1: Asymmetric Split Hero */}
+      <section className="relative overflow-hidden py-16 md:py-24">
+        <div className="bg-tech-grid pointer-events-none absolute inset-0" />
 
-            <Typography
-              variant="h1"
-              sx={{
-                fontSize: { xs: "2.35rem", sm: "3.35rem", md: "4.1rem" },
-                lineHeight: 1.08,
-                maxWidth: 840,
-              }}
-            >
-              Fast, Private, Reliable{" "}
-              <Box
-                component="span"
-                sx={{
-                  background: "linear-gradient(135deg, #38BDF8 0%, #818CF8 100%)",
-                  WebkitBackgroundClip: "text",
-                  WebkitTextFillColor: "transparent",
-                }}
-              >
-                VPN Access
-              </Box>
-            </Typography>
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+            {/* Left Column */}
+            <div className="space-y-6 lg:col-span-7">
+              <div className="inline-flex items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5">
+                <span className="pulse-dot" />
+                <span className="font-mono-num text-[11px] font-semibold tracking-[0.06em] text-[var(--text-muted)]">
+                  VLESS + REALITY · SINGAPORE BACKBONE
+                </span>
+              </div>
 
-            <Typography
-              variant="h6"
-              color="text.secondary"
-              sx={{
-                maxWidth: 640,
-                fontWeight: 400,
-                lineHeight: 1.65,
-                fontSize: { xs: "1rem", md: "1.15rem" },
-              }}
-            >
-              Binko routes your connection through ultra-low-latency Singapore
-              edge servers with VLESS + Reality stealth encryption—keeping your
-              traffic private and unthrottled on every device.
-            </Typography>
+              <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-[-0.03em] text-[var(--text-primary)] sm:text-5xl lg:text-[56px]">
+                Fast, Stealth VLESS VPN{" "}
+                <span className="text-[var(--accent)]">
+                  Built for Sri Lanka.
+                </span>
+              </h1>
 
-            <Stack
-              direction={{ xs: "column", sm: "row" }}
-              spacing={2}
-              sx={{ pt: 1 }}
-            >
-              <Link href="/pricing">
-                <Button
-                  variant="contained"
-                  color="primary"
-                  size="large"
-                  sx={{ px: 3.5, py: 1.4, fontSize: "1rem" }}
+              <p className="max-w-xl text-base leading-relaxed text-[var(--text-muted)] sm:text-lg">
+                Engineered for SLT, Dialog, Hutch, Airtel, and Mobitel with live
+                GB telemetry and instant LKR bank transfer activation.
+              </p>
+
+              <div className="flex flex-col gap-3 pt-1 sm:flex-row">
+                <Link
+                  href="/pricing"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] dark:text-[#041F15]"
                 >
-                  View Plans
-                </Button>
-              </Link>
-              <Link href="/guide">
-                <Button
-                  variant="outlined"
-                  color="inherit"
-                  size="large"
-                  sx={{ px: 3.5, py: 1.4, fontSize: "1rem" }}
+                  <span>Explore Plans</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  href="/guide"
+                  className="inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
                 >
-                  How to Connect
-                </Button>
-              </Link>
-            </Stack>
-          </Stack>
+                  Setup Guide
+                </Link>
+              </div>
+            </div>
 
-          {/* Key Metrics Strip */}
-          <Grid container spacing={2.5} sx={{ mt: { xs: 6, md: 9 } }}>
-            {STATS.map((stat) => (
-              <Grid key={stat.label} size={{ xs: 6, md: 3 }}>
-                <Card
-                  sx={{
-                    height: "100%",
-                    bgcolor: "background.paper",
-                  }}
-                >
-                  <CardContent sx={{ textAlign: "center", py: 3 }}>
-                    <Typography
-                      variant="h4"
-                      sx={{
-                        fontWeight: 800,
-                        background:
-                          "linear-gradient(135deg, #38BDF8 0%, #818CF8 100%)",
-                        WebkitBackgroundClip: "text",
-                        WebkitTextFillColor: "transparent",
-                      }}
+            {/* Right Column: Binko Telemetry Preview Card */}
+            <div className="lg:col-span-5">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
+                {/* Header */}
+                <div className="mb-5 flex items-center justify-between">
+                  <div>
+                    <p className="font-mono-num text-[11px] text-[var(--text-muted)]">
+                      ACTIVE NODE
+                    </p>
+                    <p className="font-mono-num text-base font-bold text-[var(--text-primary)]">
+                      SG-REALITY-01
+                    </p>
+                  </div>
+
+                  <div className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-1">
+                    <span className="pulse-dot" />
+                    <span className="font-mono-num text-[11px] font-bold text-[var(--accent)]">
+                      CONNECTED
+                    </span>
+                  </div>
+                </div>
+
+                {/* Bandwidth Counter + Progress Bar */}
+                <div className="mb-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-4">
+                  <div className="mb-2 flex items-baseline justify-between">
+                    <span className="text-xs text-[var(--text-muted)]">
+                      Bandwidth Consumed
+                    </span>
+                    <span className="font-mono-num text-sm font-bold text-[var(--text-primary)]">
+                      18.4 / 100.0 GB
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--border-subtle)]">
+                    <div
+                      className="h-full rounded-full bg-[var(--accent)]"
+                      style={{ width: "18.4%" }}
+                    />
+                  </div>
+                </div>
+
+                {/* 3-Column Mini Telemetry */}
+                <div className="mb-5 grid grid-cols-3 gap-2.5">
+                  {[
+                    { label: "DOWNLOAD", value: "↓ 15.2 GB" },
+                    { label: "UPLOAD", value: "↑ 3.2 GB" },
+                    { label: "REMAINING", value: "24 Days Left" },
+                  ].map((metric) => (
+                    <div
+                      key={metric.label}
+                      className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-2.5"
                     >
-                      {stat.value}
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ mt: 0.75 }}
-                    >
-                      {stat.label}
-                    </Typography>
-                  </CardContent>
-                </Card>
-              </Grid>
-            ))}
-          </Grid>
-        </Container>
-      </Box>
+                      <p className="font-mono-num mb-1 text-[10px] text-[var(--text-muted)]">
+                        {metric.label}
+                      </p>
+                      <p className="font-mono-num text-xs font-bold text-[var(--text-primary)] sm:text-[13px]">
+                        {metric.value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
 
-      {/* Features Grid */}
-      <Container maxWidth="lg" sx={{ py: { xs: 7, md: 10 } }}>
-        <Stack spacing={1.5} sx={{ textAlign: "center", alignItems: "center", mb: 6 }}>
-          <Typography
-            variant="overline"
-            sx={{ color: "primary.main", fontWeight: 700, letterSpacing: 1.5 }}
-          >
-            WHY BINKO
-          </Typography>
-          <Typography variant="h2" sx={{ fontSize: { xs: "1.9rem", md: "2.5rem" } }}>
-            Built for Speed, Stealth &amp; Simplicity
-          </Typography>
-          <Typography
-            variant="body1"
-            color="text.secondary"
-            sx={{ maxWidth: 560 }}
-          >
-            Modern VLESS + Reality infrastructure engineered for reliable daily
-            use without bloated apps.
-          </Typography>
-        </Stack>
+                <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-3.5">
+                  <span className="font-mono-num text-[11px] text-[var(--text-muted)]">
+                    PORT :443 · XTLS-VISION
+                  </span>
+                  <span className="font-mono-num text-[11px] font-bold text-[var(--accent)]">
+                    32 ms
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-        <Grid container spacing={3}>
-          {FEATURES.map((feature) => (
-            <Grid key={feature.title} size={{ xs: 12, sm: 6 }}>
-              <Card
-                sx={{
-                  height: "100%",
-                  "&:hover": {
-                    borderColor: "rgba(56, 189, 248, 0.4)",
-                    transform: "translateY(-2px)",
-                  },
-                }}
-              >
-                <CardContent sx={{ p: 3.5 }}>
-                  <Box
-                    sx={{
-                      width: 44,
-                      height: 44,
-                      borderRadius: 2.5,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      bgcolor: "rgba(56, 189, 248, 0.08)",
-                      border: "1px solid rgba(56, 189, 248, 0.2)",
-                      mb: 2.25,
-                    }}
-                  >
-                    {feature.icon}
-                  </Box>
-                  <Typography variant="h6" gutterBottom>
-                    {feature.title}
-                  </Typography>
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ lineHeight: 1.65 }}
-                  >
-                    {feature.description}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
+      {/* BAND 2: 4-Column Infrastructure Telemetry Strip */}
+      <section className="border-y border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div className="mx-auto grid max-w-7xl grid-cols-2 md:grid-cols-4">
+          {TELEMETRY_STRIP.map((item, idx) => (
+            <div
+              key={item.label}
+              className={`border-[var(--border-subtle)] px-6 py-6 sm:px-8 ${
+                idx % 2 === 0 ? "border-r" : "border-r-0 md:border-r"
+              } ${idx < 2 ? "border-b md:border-b-0" : ""} ${
+                idx === 3 ? "md:border-r-0" : ""
+              }`}
+            >
+              <p className="font-mono-num text-2xl font-bold text-[var(--accent)] sm:text-3xl">
+                {item.value}
+              </p>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">
+                {item.label}
+              </p>
+            </div>
           ))}
-        </Grid>
-      </Container>
+        </div>
+      </section>
 
-      {/* Live Pricing Section */}
-      <Box
+      {/* BAND 3: Trust Marquee Ribbon */}
+      <section className="border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-3.5">
+        <div className="binko-marquee">
+          {[0, 1].map((dup) => (
+            <div
+              key={dup}
+              className="binko-marquee-track"
+              aria-hidden={dup === 1 ? "true" : undefined}
+            >
+              {MARQUEE_ITEMS.map((text) => (
+                <div
+                  key={`${dup}-${text}`}
+                  className="flex items-center gap-6 px-6"
+                >
+                  <span className="font-mono-num whitespace-nowrap text-xs font-semibold tracking-[0.08em] text-[var(--text-muted)]">
+                    {text}
+                  </span>
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* BAND 4: Live Packages Storefront */}
+      <section
         id="plans"
-        sx={{
-          py: { xs: 7, md: 10 },
-          borderTop: "1px solid",
-          borderBottom: "1px solid",
-          borderColor: "divider",
-        }}
+        className="border-b border-[var(--border-subtle)] py-16 md:py-24"
       >
-        <Container maxWidth="lg">
-          <Stack
-            spacing={1.5}
-            sx={{ textAlign: "center", alignItems: "center", mb: 6 }}
-          >
-            <Typography
-              variant="overline"
-              sx={{ color: "primary.main", fontWeight: 700, letterSpacing: 1.5 }}
-            >
-              PLANS &amp; PRICING
-            </Typography>
-            <Typography
-              variant="h2"
-              sx={{ fontSize: { xs: "1.9rem", md: "2.5rem" } }}
-            >
-              Simple LKR Plans, Instant Setup
-            </Typography>
-            <Typography
-              variant="body1"
-              color="text.secondary"
-              sx={{ maxWidth: 560 }}
-            >
-              Pay easily via local bank transfer and receive your VPN
-              subscription link right in your dashboard.
-            </Typography>
-          </Stack>
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-12 text-center">
+            <p className="font-mono-num mb-2 text-xs font-bold tracking-[0.1em] text-[var(--accent)]">
+              01 / PLANS
+            </p>
+            <h2 className="font-display text-3xl font-bold tracking-[-0.03em] text-[var(--text-primary)] sm:text-4xl">
+              ISP-Optimized LKR Plans
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl text-base text-[var(--text-muted)]">
+              Pick your carrier, choose a monthly data tier, and pay via LKR
+              bank transfer.
+            </p>
+          </div>
 
           <PackageStore packages={packages} />
-        </Container>
-      </Box>
+        </div>
+      </section>
 
-      {/* FAQ Section */}
-      <Container maxWidth="md" sx={{ py: { xs: 7, md: 10 } }}>
-        <Stack spacing={1.5} sx={{ textAlign: "center", alignItems: "center", mb: 5 }}>
-          <Typography
-            variant="overline"
-            sx={{ color: "primary.main", fontWeight: 700, letterSpacing: 1.5 }}
-          >
-            FAQ
-          </Typography>
-          <Typography variant="h2" sx={{ fontSize: { xs: "1.9rem", md: "2.4rem" } }}>
-            Frequently Asked Questions
-          </Typography>
-        </Stack>
+      {/* BAND 5: Numbered Infrastructure Architecture + 3-Step Onboarding */}
+      <section className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] py-16 md:py-24">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-10">
+            <p className="font-mono-num mb-2 text-xs font-bold tracking-[0.1em] text-[var(--accent)]">
+              02 / ARCHITECTURE
+            </p>
+            <h2 className="font-display text-3xl font-bold tracking-[-0.03em] text-[var(--text-primary)] sm:text-4xl">
+              Engineered for Reliability
+            </h2>
+          </div>
 
-        <FaqAccordion />
-      </Container>
-    </Box>
+          {/* 4-Column Bordered Architecture Grid */}
+          <div className="mb-10 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+              {ARCHITECTURE_PILLARS.map((pillar, idx) => (
+                <div
+                  key={pillar.num}
+                  className={`border-[var(--border-subtle)] p-6 sm:p-7 ${
+                    idx % 2 === 0 ? "sm:border-r" : "sm:border-r-0 lg:border-r"
+                  } ${idx < 3 ? "border-b lg:border-b-0" : ""} ${
+                    idx === 2 ? "sm:border-b-0" : ""
+                  } ${idx === 3 ? "lg:border-r-0" : ""}`}
+                >
+                  <p className="font-mono-num mb-3 text-xs font-bold text-[var(--accent)]">
+                    {pillar.num}
+                  </p>
+                  <h3 className="font-display mb-2 text-lg font-semibold text-[var(--text-primary)]">
+                    {pillar.title}
+                  </h3>
+                  <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+                    {pillar.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 3-Step Horizontal Onboarding Flow */}
+          <div className="mb-10 grid grid-cols-1 gap-4 md:grid-cols-3">
+            {ONBOARDING_STEPS.map((item) => (
+              <div
+                key={item.step}
+                className="flex items-start gap-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-5"
+              >
+                <span className="font-mono-num shrink-0 rounded-md border border-emerald-500/30 bg-emerald-500/12 px-2.5 py-1 text-xs font-bold text-[var(--accent)]">
+                  {item.step}
+                </span>
+                <div>
+                  <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1 text-sm text-[var(--text-muted)]">
+                    {item.detail}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* AEO Comparison Table */}
+          <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+            <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-inset)] px-5 py-3">
+              <p className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                INFRASTRUCTURE BENCHMARK // SRI LANKA ROUTING
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--border-subtle)] text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    <th className="px-5 py-3">Capability</th>
+                    <th className="px-5 py-3 text-[var(--accent)]">
+                      Binko (VLESS + Reality)
+                    </th>
+                    <th className="px-5 py-3">Standard Free / Legacy VPNs</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {COMPARISON_ROWS.map((row) => (
+                    <tr key={row.metric}>
+                      <td className="px-5 py-3.5 font-semibold text-[var(--text-primary)]">
+                        {row.metric}
+                      </td>
+                      <td className="px-5 py-3.5 font-mono-num text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                        {row.binko}
+                      </td>
+                      <td className="px-5 py-3.5 text-xs text-[var(--text-muted)]">
+                        {row.legacy}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* BAND 6: 2-Column FAQ Section */}
+      <section className="py-16 md:py-24">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+            <div className="space-y-4 lg:col-span-4">
+              <p className="font-mono-num text-xs font-bold tracking-[0.1em] text-[var(--accent)]">
+                03 / FAQ
+              </p>
+              <h2 className="font-display text-3xl font-bold tracking-[-0.03em] text-[var(--text-primary)]">
+                Common Questions
+              </h2>
+              <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+                Need help picking a plan or importing your subscription link?
+                Check our step-by-step setup guide.
+              </p>
+              <Link
+                href="/guide"
+                className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              >
+                <span>Open Setup Guide</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+
+            <div className="lg:col-span-8">
+              <FaqAccordion />
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }

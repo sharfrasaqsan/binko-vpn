@@ -1,18 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import Stack from "@mui/material/Stack";
-import ToggleButton from "@mui/material/ToggleButton";
-import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
-import Typography from "@mui/material/Typography";
-import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
+import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { Copy, QrCode, X } from "lucide-react";
+import { cn } from "@/lib/cn";
 
 interface QrCodeModalProps {
   open: boolean;
@@ -31,115 +22,147 @@ export default function QrCodeModal({
   vlessLink,
   onCopy,
 }: QrCodeModalProps) {
-  const [mode, setMode] = useState<"sub" | "vless">(
-    subscriptionUrl ? "sub" : "vless"
-  );
+  const [mode, setMode] = useState<"sub" | "vless">("sub");
 
-  const activeValue =
-    mode === "sub"
-      ? subscriptionUrl || vlessLink
-      : vlessLink || subscriptionUrl;
+  useEffect(() => {
+    if (!open) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const activeValue = mode === "sub" ? subscriptionUrl : vlessLink;
+  const activeLabel =
+    mode === "sub" ? "Subscription Link" : "Direct VLESS Link";
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ fontWeight: 700, textAlign: "center" }}>
-        {packageName} — Scan to Connect
-      </DialogTitle>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="qr-modal-title"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-sm rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="mb-1 flex items-center gap-2">
+              <QrCode className="h-4 w-4 text-[var(--accent)]" />
+              <span className="font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+                Quick Connect QR
+              </span>
+            </div>
+            <h2
+              id="qr-modal-title"
+              className="truncate font-display text-lg font-bold text-[var(--text-primary)]"
+            >
+              {packageName}
+            </h2>
+          </div>
 
-      <DialogContent>
-        <Stack spacing={2.5} sx={{ alignItems: "center" }}>
-          <ToggleButtonGroup
-            value={mode}
-            exclusive
-            onChange={(_, val) => {
-              if (val) setMode(val);
-            }}
-            size="small"
-            fullWidth
-            sx={{
-              bgcolor: "background.default",
-              border: "1px solid",
-              borderColor: "divider",
-              borderRadius: 2,
-              p: 0.5,
-              "& .MuiToggleButton-root": {
-                border: "none",
-                borderRadius: 1.5,
-                textTransform: "none",
-                fontWeight: 600,
-                color: "text.secondary",
-                "&.Mui-selected": {
-                  bgcolor: "rgba(56, 189, 248, 0.16)",
-                  color: "primary.main",
-                },
-              },
-            }}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close QR modal"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
           >
-            <ToggleButton value="sub" disabled={!subscriptionUrl}>
-              Subscription Link QR
-            </ToggleButton>
-            <ToggleButton value="vless" disabled={!vlessLink}>
-              Direct VLESS QR
-            </ToggleButton>
-          </ToggleButtonGroup>
+            <X className="h-4 w-4" />
+          </button>
+        </div>
 
-          <Box
-            sx={{
-              p: 2.5,
-              bgcolor: "#FFFFFF",
-              borderRadius: 3,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              boxShadow: "0 8px 24px rgba(0, 0, 0, 0.35)",
-            }}
+        {/* Mode Toggle */}
+        <div
+          className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-1"
+          role="tablist"
+          aria-label="QR Code Mode"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "sub"}
+            onClick={() => setMode("sub")}
+            className={cn(
+              "rounded-lg px-3 py-2 text-xs font-semibold transition-colors",
+              mode === "sub"
+                ? "bg-emerald-500 text-zinc-950"
+                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            )}
           >
+            Subscription Link
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "vless"}
+            onClick={() => setMode("vless")}
+            className={cn(
+              "rounded-lg px-3 py-2 text-xs font-semibold transition-colors",
+              mode === "vless"
+                ? "bg-emerald-500 text-zinc-950"
+                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            )}
+          >
+            Direct VLESS
+          </button>
+        </div>
+
+        {/* QR Code Frame */}
+        <div className="mb-3 flex flex-col items-center">
+          <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
             {activeValue ? (
               <QRCodeSVG
                 value={activeValue}
                 size={220}
                 bgColor="#FFFFFF"
-                fgColor="#090D16"
+                fgColor="#09090B"
                 level="M"
               />
             ) : (
-              <Typography variant="body2" color="#090D16">
-                No link available
-              </Typography>
+              <div className="flex h-[220px] w-[220px] items-center justify-center text-xs text-zinc-500">
+                Link unavailable
+              </div>
             )}
-          </Box>
+          </div>
+        </div>
 
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{ textAlign: "center" }}
+        <p className="mb-4 text-center text-xs leading-relaxed text-[var(--text-muted)]">
+          {mode === "sub"
+            ? "Recommended: scan in Hiddify or v2rayNG so your app can auto-update server configs."
+            : "Direct VLESS URI for manual import into compatible Xray/VLESS clients."}
+        </p>
+
+        {/* Actions */}
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            disabled={!activeValue}
+            onClick={() => onCopy(activeValue, activeLabel)}
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Open v2rayNG, Hiddify, Streisand, or FoXray and scan this QR code to
-            import your configuration.
-          </Typography>
-        </Stack>
-      </DialogContent>
-
-      <DialogActions sx={{ px: 3, pb: 2.5, justifyContent: "space-between" }}>
-        <Button
-          size="small"
-          variant="outlined"
-          color="primary"
-          startIcon={<ContentCopyRoundedIcon fontSize="small" />}
-          disabled={!activeValue}
-          onClick={() =>
-            onCopy(
-              activeValue,
-              mode === "sub" ? "Subscription link" : "VLESS link"
-            )
-          }
-        >
-          Copy {mode === "sub" ? "Subscription" : "VLESS"}
-        </Button>
-        <Button onClick={onClose} color="inherit">
-          Close
-        </Button>
-      </DialogActions>
-    </Dialog>
+            <Copy className="h-4 w-4" />
+            Copy {mode === "sub" ? "Subscription" : "VLESS"}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-hover)]"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

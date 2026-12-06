@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Box from "@mui/material/Box";
-import CircularProgress from "@mui/material/CircularProgress";
+import { Loader2 } from "lucide-react";
 import CheckoutClient from "@/components/CheckoutClient";
 
 export const metadata: Metadata = {
@@ -30,17 +29,9 @@ export default function CheckoutPage({
   return (
     <Suspense
       fallback={
-        <Box
-          sx={{
-            flex: 1,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            minHeight: "60vh",
-          }}
-        >
-          <CircularProgress color="primary" size={34} />
-        </Box>
+        <div className="flex min-h-[60vh] flex-1 items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-[var(--accent)]" />
+        </div>
       }
     >
       <CheckoutLoader params={params} />

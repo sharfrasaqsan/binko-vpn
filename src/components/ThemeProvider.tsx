@@ -1,10 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
-import { ThemeProvider as MuiThemeProvider } from "@mui/material/styles";
-import CssBaseline from "@mui/material/CssBaseline";
-import theme from "@/theme/theme";
+import { ThemeProvider as NextThemesProvider } from "next-themes";
 
 interface ThemeProviderProps {
   children: ReactNode;
@@ -12,11 +9,12 @@ interface ThemeProviderProps {
 
 export default function ThemeProvider({ children }: ThemeProviderProps) {
   return (
-    <AppRouterCacheProvider>
-      <MuiThemeProvider theme={theme} defaultMode="dark">
-        <CssBaseline />
-        {children}
-      </MuiThemeProvider>
-    </AppRouterCacheProvider>
+    <NextThemesProvider
+      attribute="class"
+      defaultTheme="dark"
+      enableSystem={false}
+    >
+      {children}
+    </NextThemesProvider>
   );
 }

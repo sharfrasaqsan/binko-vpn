@@ -3,29 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import Alert from "@mui/material/Alert";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import Chip from "@mui/material/Chip";
-import CircularProgress from "@mui/material/CircularProgress";
-import Container from "@mui/material/Container";
-import Divider from "@mui/material/Divider";
-import Grid from "@mui/material/Grid";
-import IconButton from "@mui/material/IconButton";
-import Snackbar from "@mui/material/Snackbar";
-import Stack from "@mui/material/Stack";
-import Tooltip from "@mui/material/Tooltip";
-import Typography from "@mui/material/Typography";
-import AccountBalanceRoundedIcon from "@mui/icons-material/AccountBalanceRounded";
-import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
-import CloudUploadRoundedIcon from "@mui/icons-material/CloudUploadRounded";
-import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
-import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
-import PictureAsPdfRoundedIcon from "@mui/icons-material/PictureAsPdfRounded";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Copy,
+  FileText,
+  Landmark,
+  Loader2,
+  ShieldAlert,
+  Trash2,
+  UploadCloud,
+} from "lucide-react";
 import {
   collection,
   doc,
@@ -40,6 +30,7 @@ import {
   DEFAULT_CARRIER_PACKAGES,
   calculatePlanPrice,
 } from "@/lib/catalog";
+import { cn } from "@/lib/cn";
 import { getFirebaseDb, getFirebaseStorage } from "@/lib/firebase/client";
 import type { BankDetails, VpnPackage } from "@/types";
 
@@ -82,7 +73,7 @@ interface CheckoutClientProps {
 }
 
 export default function CheckoutClient({ packageId }: CheckoutClientProps) {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, isAdmin } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const renewSubId = searchParams.get("renew")?.trim() || undefined;
@@ -94,6 +85,7 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
     monthsParam === 2 || monthsParam === 3 ? monthsParam : 1;
 
   const [remarkCode] = useState<string>(() => generateRemarkCode());
+  const [bankReferenceNote, setBankReferenceNote] = useState("");
   const [pkg, setPkg] = useState<VpnPackage | null>(null);
   const [bankDetails, setBankDetails] = useState<BankDetails | null>(null);
   const [dataLoading, setDataLoading] = useState(true);
@@ -105,6 +97,7 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submittedOrderId, setSubmittedOrderId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [copyToast, setCopyToast] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -194,9 +187,16 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
     };
   }, [previewUrl]);
 
-  // Compute effective GB, days, and total LKR based on selected tier & months
-  const parsedGb =
-    gbParam !== null ? Number(gbParam) : pkg?.gbLimit ?? 100;
+  useEffect(() => {
+    if (!copyToast) return;
+    const timer = window.setTimeout(() => {
+      setCopyToast(null);
+      setCopiedKey(null);
+    }, 2200);
+    return () => window.clearTimeout(timer);
+  }, [copyToast]);
+
+  const parsedGb = gbParam !== null ? Number(gbParam) : pkg?.gbLimit ?? 100;
   const matchedTier = DATA_TIERS.find((t) => t.gbLimit === parsedGb);
   const monthlyPrice = matchedTier
     ? matchedTier.priceLkr
@@ -244,9 +244,10 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
     }
   };
 
-  const copyText = async (value: string, label: string) => {
+  const copyText = async (value: string, label: string, key: string) => {
     try {
       await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
       setCopyToast(`${label} copied`);
     } catch {
       // Clipboard fallback ignored
@@ -255,10 +256,12 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !pkg) return;
+    if (!user || !pkg || isAdmin) return;
 
     if (!file) {
-      setSubmitError("Please upload your payment receipt before placing the order.");
+      setSubmitError(
+        "Please upload your payment receipt before submitting your order."
+      );
       return;
     }
 
@@ -278,6 +281,10 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
       await uploadBytes(storageRef, file, { contentType: file.type });
       const slipUrl = await getDownloadURL(storageRef);
 
+      const finalReference = bankReferenceNote.trim()
+        ? `${remarkCode} (${bankReferenceNote.trim()})`
+        : remarkCode;
+
       await setDoc(orderRef, {
         id: orderId,
         userId: user.uid,
@@ -294,7 +301,7 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
         orderType: isRenewal ? "renewal" : "new",
         ...(isRenewal && renewSubId ? { targetSubscriptionId: renewSubId } : {}),
         amountLkr: pricing.total,
-        bankReference: remarkCode,
+        bankReference: finalReference,
         slipUrl,
         slipStoragePath,
         status: "pending",
@@ -313,530 +320,465 @@ export default function CheckoutClient({ packageId }: CheckoutClientProps) {
 
   if (authLoading || !user || dataLoading) {
     return (
-      <Box
-        sx={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          minHeight: "60vh",
-          gap: 2,
-        }}
-      >
-        <CircularProgress color="primary" size={36} />
-        <Typography variant="body2" color="text.secondary">
-          Preparing payment details...
-        </Typography>
-      </Box>
+      <div className="flex min-h-[60vh] flex-1 flex-col items-center justify-center gap-3 px-4">
+        <Loader2 className="h-8 w-8 animate-spin text-[var(--accent)]" />
+        <p className="font-mono-num text-xs tracking-[0.06em] text-[var(--text-muted)]">
+          PREPARING CHECKOUT INVOICE...
+        </p>
+      </div>
+    );
+  }
+
+  if (isAdmin) {
+    return (
+      <div className="mx-auto w-full max-w-md px-4 py-16">
+        <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-md border border-amber-500/35 bg-amber-500/10 text-amber-500">
+            <ShieldAlert className="h-6 w-6" />
+          </div>
+          <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
+            Management Account Only
+          </h1>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">
+            Admin accounts are restricted to order verification, subscription
+            management, and settings. Purchasing VPN plans is disabled.
+          </p>
+          <Link
+            href="/admin"
+            className="mt-6 inline-flex items-center justify-center rounded-md bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+          >
+            Open Admin Console
+          </Link>
+        </div>
+      </div>
     );
   }
 
   if (loadError || !pkg) {
     return (
-      <Container maxWidth="sm" sx={{ py: 8 }}>
-        <Card sx={{ p: 3, textAlign: "center" }}>
-          <CardContent>
-            <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5 }}>
-              Package Unavailable
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-              {loadError || "Unable to find the requested package."}
-            </Typography>
-            <Link href="/pricing">
-              <Button variant="contained" color="primary">
-                Back to Store
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      </Container>
+      <div className="mx-auto w-full max-w-md px-4 py-16">
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center">
+          <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
+            Package Unavailable
+          </h1>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">
+            {loadError || "Unable to find the requested package."}
+          </p>
+          <Link
+            href="/pricing"
+            className="mt-6 inline-flex items-center justify-center rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+          >
+            Back to Store
+          </Link>
+        </div>
+      </div>
     );
   }
 
   if (submittedOrderId) {
     return (
-      <Container maxWidth="sm" sx={{ py: { xs: 7, md: 10 } }}>
-        <Card
-          sx={{
-            p: { xs: 2, sm: 4 },
-            textAlign: "center",
-            borderColor: "rgba(16, 185, 129, 0.35)",
-          }}
-        >
-          <CardContent>
-            <Stack spacing={2.5} sx={{ alignItems: "center" }}>
-              <Box
-                sx={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: "50%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  bgcolor: "rgba(16, 185, 129, 0.14)",
-                  color: "success.main",
-                }}
-              >
-                <CheckCircleRoundedIcon sx={{ fontSize: 38 }} />
-              </Box>
+      <div className="mx-auto w-full max-w-lg px-4 py-16 md:py-24">
+        <div className="rounded-xl border border-emerald-500/40 bg-[var(--bg-surface)] p-8 text-center">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/12 text-[var(--accent)]">
+            <CheckCircle2 className="h-9 w-9" />
+          </div>
 
-              <Typography variant="h4" sx={{ fontWeight: 800 }}>
-                Order Placed — Pending Verification
-              </Typography>
+          <p className="font-mono-num mb-2 text-xs font-bold tracking-[0.08em] text-[var(--accent)]">
+            ORDER #{submittedOrderId.slice(0, 8).toUpperCase()}
+          </p>
 
-              <Typography variant="body1" color="text.secondary">
-                Order <strong>#{submittedOrderId.slice(0, 8)}</strong> (Remark:{" "}
-                <strong>{remarkCode}</strong>) for <strong>{pkg.name}</strong>{" "}
-                has been submitted. Once verified, your VPN link will appear
-                automatically in your Dashboard.
-              </Typography>
+          <h1 className="font-display text-2xl font-bold text-[var(--text-primary)] sm:text-3xl">
+            Payment Slip Submitted — Pending Verification
+          </h1>
 
-              <Stack
-                direction={{ xs: "column", sm: "row" }}
-                spacing={2}
-                sx={{ pt: 1, width: "100%", justifyContent: "center" }}
-              >
-                <Link href="/dashboard">
-                  <Button variant="contained" color="primary" size="large">
-                    Go to Dashboard
-                  </Button>
-                </Link>
-                <Link href="/guide">
-                  <Button variant="outlined" color="inherit" size="large">
-                    Setup Guide
-                  </Button>
-                </Link>
-              </Stack>
-            </Stack>
-          </CardContent>
-        </Card>
-      </Container>
+          <p className="mt-3 text-sm leading-relaxed text-[var(--text-muted)]">
+            Your order for{" "}
+            <strong className="text-[var(--text-primary)]">{pkg.name}</strong>{" "}
+            (Remark:{" "}
+            <span className="font-mono-num font-bold text-[var(--text-primary)]">
+              {remarkCode}
+            </span>
+            ) has been received. Once verified, your VPN link and QR code will
+            appear automatically in your Dashboard.
+          </p>
+
+          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center justify-center rounded-lg bg-emerald-500 px-6 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+            >
+              Go to Dashboard
+            </Link>
+            <Link
+              href="/guide"
+              className="inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-6 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]"
+            >
+              Setup Guide
+            </Link>
+          </div>
+        </div>
+      </div>
     );
   }
 
   return (
-    <Container maxWidth="md" sx={{ py: { xs: 5, md: 8 } }}>
-      <Stack spacing={1} sx={{ mb: 3 }}>
-        <Typography
-          variant="overline"
-          sx={{ color: "primary.main", fontWeight: 700, letterSpacing: 1.5 }}
+    <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+      {/* Header */}
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="font-mono-num mb-1 text-xs font-bold tracking-[0.1em] text-[var(--accent)]">
+            BANK TRANSFER CHECKOUT
+          </p>
+          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)] sm:text-3xl">
+            Complete Payment
+          </h1>
+        </div>
+
+        <Link
+          href="/pricing"
+          className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-muted)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
         >
-          COMPLETE PAYMENT
-        </Typography>
-        <Typography variant="h2" sx={{ fontSize: { xs: "1.8rem", md: "2.35rem" } }}>
-          Bank Transfer Checkout
-        </Typography>
-      </Stack>
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Back to Plans</span>
+        </Link>
+      </div>
 
-      <Grid container spacing={3}>
-        {/* Order Summary */}
-        <Grid size={{ xs: 12, md: 5 }}>
-          <Card>
-            <CardContent sx={{ p: 3 }}>
-              <Stack
-                direction="row"
-                sx={{
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  mb: 2,
-                }}
-              >
-                <Typography variant="h6" sx={{ fontWeight: 800 }}>
-                  Order Summary
-                </Typography>
-                <Chip
-                  label={isRenewal ? "Renewal" : "New VPN"}
-                  size="small"
-                  color={isRenewal ? "secondary" : "primary"}
-                  variant="outlined"
-                />
-              </Stack>
+      {/* 2-Column Invoice Layout */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        {/* Left Column: Step 01 & Step 02 */}
+        <div className="space-y-6 lg:col-span-7">
+          {/* Step 01: Bank Transfer Details */}
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
+            <div className="mb-4 flex items-center gap-2.5">
+              <Landmark className="h-4 w-4 text-[var(--accent)]" />
+              <h2 className="font-mono-num text-xs font-bold tracking-[0.08em] text-[var(--text-primary)]">
+                STEP 01 — BANK TRANSFER DETAILS
+              </h2>
+            </div>
 
-              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                {pkg.name}
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                {parsedGb === 0 ? "UNLIMITED GB" : `${parsedGb} GB/mo`} •{" "}
-                {selectedMonths} {selectedMonths === 1 ? "month" : "months"} (
-                {effectiveDays} days)
-              </Typography>
-
-              <Divider sx={{ my: 2 }} />
-
-              <Stack spacing={1}>
-                <Stack
-                  direction="row"
-                  sx={{ justifyContent: "space-between", alignItems: "center" }}
+            {/* Remark Code Highlight */}
+            <div className="mb-5 rounded-xl border border-amber-500/40 bg-amber-500/8 p-4">
+              <p className="font-mono-num mb-1.5 text-[11px] font-bold tracking-[0.08em] text-[var(--warning)]">
+                PUT THIS CODE IN TRANSFER REMARK
+              </p>
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-mono-num text-2xl font-bold tracking-[0.16em] text-[var(--text-primary)]">
+                  {remarkCode}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void copyText(remarkCode, "Remark code", "remark")
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-500/45 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-[var(--warning)] transition-colors hover:bg-amber-500/25"
                 >
-                  <Typography variant="body2" color="text.secondary">
-                    Total Data
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                    {effectiveGbLimit === 0
-                      ? "Unlimited"
-                      : `${effectiveGbLimit} GB`}
-                  </Typography>
-                </Stack>
+                  {copiedKey === "remark" ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              <p className="mt-1.5 text-xs text-[var(--text-muted)]">
+                Only this code—do not write &ldquo;vpn&rdquo; or unrelated notes
+                so we can verify faster.
+              </p>
+            </div>
 
-                <Stack
-                  direction="row"
-                  sx={{
-                    justifyContent: "space-between",
-                    alignItems: "baseline",
-                    pt: 1,
-                  }}
-                >
-                  <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                    Total
-                  </Typography>
-                  <Typography
-                    variant="h4"
-                    color="primary.main"
-                    sx={{ fontWeight: 800 }}
+            {/* Account Rows */}
+            {bankDetails && (
+              <div className="space-y-2.5">
+                {[
+                  { key: "bank", label: "Bank Name", value: bankDetails.bankName },
+                  {
+                    key: "accountName",
+                    label: "Account Name",
+                    value: bankDetails.accountName,
+                  },
+                  {
+                    key: "branch",
+                    label: "Branch",
+                    value: bankDetails.branch || "Main Branch",
+                  },
+                  {
+                    key: "accountNumber",
+                    label: "Account Number",
+                    value: bankDetails.accountNumber,
+                    highlight: true,
+                  },
+                  {
+                    key: "amount",
+                    label: "Exact Amount",
+                    value: `LKR ${pricing.total.toLocaleString("en-US")}`,
+                    copyValue: String(pricing.total),
+                    highlight: true,
+                  },
+                ].map((row) => (
+                  <div
+                    key={row.key}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-4 py-3"
                   >
-                    {pricing.total} LKR
-                  </Typography>
-                </Stack>
-              </Stack>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        {/* Steps 1, 2 & Proof Upload */}
-        <Grid size={{ xs: 12, md: 7 }}>
-          <Stack spacing={2.5}>
-            {/* Step 1: Transfer Remark Code */}
-            <Card
-              sx={{
-                borderColor: "rgba(245, 158, 11, 0.45)",
-                bgcolor: "rgba(245, 158, 11, 0.06)",
-              }}
-            >
-              <CardContent sx={{ p: 2.75 }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "warning.main",
-                    fontWeight: 800,
-                    letterSpacing: 1,
-                    display: "block",
-                    mb: 1,
-                  }}
-                >
-                  STEP 1 • PUT THIS IN THE TRANSFER REMARK
-                </Typography>
-
-                <Stack
-                  direction="row"
-                  sx={{
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    mb: 1,
-                  }}
-                >
-                  <Typography
-                    variant="h4"
-                    sx={{ fontWeight: 800, letterSpacing: 2 }}
-                  >
-                    {remarkCode}
-                  </Typography>
-
-                  <Button
-                    variant="outlined"
-                    color="warning"
-                    size="small"
-                    startIcon={<ContentCopyRoundedIcon fontSize="small" />}
-                    onClick={() => void copyText(remarkCode, "Remark code")}
-                  >
-                    Copy
-                  </Button>
-                </Stack>
-
-                <Typography variant="caption" color="text.secondary">
-                  Only this code. Do not write &ldquo;vpn&rdquo; or anything
-                  else so we can match your payment fast.
-                </Typography>
-              </CardContent>
-            </Card>
-
-            {/* Step 2: Send to This Account */}
-            <Card>
-              <CardContent sx={{ p: 2.75 }}>
-                <Stack
-                  direction="row"
-                  spacing={1}
-                  sx={{ alignItems: "center", mb: 2 }}
-                >
-                  <AccountBalanceRoundedIcon color="primary" fontSize="small" />
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ fontWeight: 800, letterSpacing: 1 }}
-                  >
-                    STEP 2 • SEND TO THIS ACCOUNT
-                  </Typography>
-                </Stack>
-
-                {bankDetails && (
-                  <Stack spacing={1.5}>
-                    {[
-                      {
-                        label: "Bank",
-                        value: bankDetails.bankName,
-                      },
-                      {
-                        label: "Account name",
-                        value: bankDetails.accountName,
-                      },
-                      {
-                        label: "Account number",
-                        value: bankDetails.accountNumber,
-                        highlight: true,
-                      },
-                      {
-                        label: "Branch",
-                        value: bankDetails.branch || "Main Branch",
-                      },
-                      {
-                        label: "Amount to send",
-                        value: `${pricing.total} LKR`,
-                        copyValue: String(pricing.total),
-                        highlight: true,
-                      },
-                    ].map((row) => (
-                      <Stack
-                        key={row.label}
-                        direction="row"
-                        sx={{
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          py: 0.5,
-                          borderBottom: "1px solid",
-                          borderColor: "divider",
-                        }}
-                      >
-                        <Typography variant="body2" color="text.secondary">
-                          {row.label}
-                        </Typography>
-                        <Stack
-                          direction="row"
-                          spacing={0.75}
-                          sx={{ alignItems: "center" }}
-                        >
-                          <Typography
-                            variant="body2"
-                            color={
-                              row.highlight ? "primary.main" : "text.primary"
-                            }
-                            sx={{ fontWeight: 700 }}
-                          >
-                            {row.value}
-                          </Typography>
-                          <Tooltip title={`Copy ${row.label.toLowerCase()}`}>
-                            <IconButton
-                              size="small"
-                              aria-label={`Copy ${row.label}`}
-                              onClick={() =>
-                                void copyText(
-                                  row.copyValue ?? row.value,
-                                  row.label
-                                )
-                              }
-                            >
-                              <ContentCopyRoundedIcon sx={{ fontSize: 15 }} />
-                            </IconButton>
-                          </Tooltip>
-                        </Stack>
-                      </Stack>
-                    ))}
-                  </Stack>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Step 3: Payment Proof Upload */}
-            <Card>
-              <CardContent sx={{ p: 2.75 }}>
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{
-                    fontWeight: 800,
-                    letterSpacing: 1,
-                    display: "block",
-                    mb: 2,
-                  }}
-                >
-                  PAYMENT PROOF
-                </Typography>
-
-                {submitError && (
-                  <Alert severity="error" sx={{ mb: 2 }}>
-                    {submitError}
-                  </Alert>
-                )}
-
-                <Box component="form" onSubmit={handleSubmit} noValidate>
-                  <Stack spacing={2.5}>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
-                      hidden
-                      onChange={(e) =>
-                        handleSelectedFile(e.target.files?.[0] ?? null)
-                      }
-                    />
-
-                    {!file ? (
-                      <Box
-                        onClick={() => fileInputRef.current?.click()}
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          setIsDragging(true);
-                        }}
-                        onDragLeave={() => setIsDragging(false)}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          setIsDragging(false);
-                          handleSelectedFile(
-                            e.dataTransfer.files?.[0] ?? null
-                          );
-                        }}
-                        sx={{
-                          p: 3.5,
-                          borderRadius: 2.5,
-                          border: "2px dashed",
-                          borderColor: isDragging ? "primary.main" : "divider",
-                          bgcolor: isDragging
-                            ? "rgba(56, 189, 248, 0.08)"
-                            : "background.default",
-                          textAlign: "center",
-                          cursor: "pointer",
-                          transition: "border-color 0.2s, background-color 0.2s",
-                          "&:hover": {
-                            borderColor: "primary.main",
-                            bgcolor: "rgba(56, 189, 248, 0.05)",
-                          },
-                        }}
-                      >
-                        <CloudUploadRoundedIcon
-                          sx={{ fontSize: 36, color: "primary.main", mb: 1 }}
-                        />
-                        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                          Add your payment screenshot
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          PNG, JPG, WEBP or PDF up to 5 MB • tap to browse
-                        </Typography>
-                      </Box>
-                    ) : (
-                      <Box
-                        sx={{
-                          p: 2,
-                          borderRadius: 2.5,
-                          border: "1px solid rgba(56, 189, 248, 0.3)",
-                          bgcolor: "background.default",
-                        }}
-                      >
-                        <Stack
-                          direction="row"
-                          sx={{
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            mb: previewUrl ? 1.5 : 0,
-                          }}
-                        >
-                          <Stack
-                            direction="row"
-                            spacing={1.25}
-                            sx={{ alignItems: "center", minWidth: 0 }}
-                          >
-                            {!previewUrl && (
-                              <PictureAsPdfRoundedIcon color="primary" />
-                            )}
-                            <Box sx={{ minWidth: 0 }}>
-                              <Typography
-                                variant="body2"
-                                noWrap
-                                sx={{ fontWeight: 600 }}
-                              >
-                                {file.name}
-                              </Typography>
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                              >
-                                {(file.size / 1024 / 1024).toFixed(2)} MB
-                              </Typography>
-                            </Box>
-                          </Stack>
-
-                          <IconButton
-                            size="small"
-                            onClick={handleClearFile}
-                            aria-label="Remove selected slip"
-                            disabled={submitting}
-                          >
-                            <DeleteOutlineRoundedIcon fontSize="small" />
-                          </IconButton>
-                        </Stack>
-
-                        {previewUrl && (
-                          <Box
-                            component="img"
-                            src={previewUrl}
-                            alt="Payment slip preview"
-                            sx={{
-                              width: "100%",
-                              maxHeight: 240,
-                              objectFit: "contain",
-                              borderRadius: 1.5,
-                              bgcolor: "background.paper",
-                            }}
-                          />
+                    <span className="text-xs font-medium text-[var(--text-muted)]">
+                      {row.label}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "font-mono-num text-sm font-bold",
+                          row.highlight
+                            ? "text-[var(--accent)]"
+                            : "text-[var(--text-primary)]"
                         )}
-                      </Box>
-                    )}
-
-                    <Stack direction="row" spacing={1.5}>
-                      <Link href="/pricing">
-                        <Button
-                          variant="outlined"
-                          color="inherit"
-                          startIcon={<ArrowBackRoundedIcon fontSize="small" />}
-                        >
-                          Back
-                        </Button>
-                      </Link>
-                      <Button
-                        type="submit"
-                        variant="contained"
-                        color="primary"
-                        size="large"
-                        fullWidth
-                        endIcon={<ArrowForwardRoundedIcon fontSize="small" />}
-                        disabled={submitting || !file}
                       >
-                        {submitting ? "Placing order..." : "Place order"}
-                      </Button>
-                    </Stack>
-                  </Stack>
-                </Box>
-              </CardContent>
-            </Card>
-          </Stack>
-        </Grid>
-      </Grid>
+                        {row.value}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Copy ${row.label}`}
+                        onClick={() =>
+                          void copyText(
+                            row.copyValue ?? row.value,
+                            row.label,
+                            row.key
+                          )
+                        }
+                        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                      >
+                        {copiedKey === row.key ? (
+                          <Check className="h-3.5 w-3.5 text-[var(--accent)]" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
-      <Snackbar
-        open={Boolean(copyToast)}
-        autoHideDuration={2500}
-        onClose={() => setCopyToast(null)}
-        message={copyToast ?? ""}
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-      />
-    </Container>
+          {/* Step 02: Upload Payment Slip */}
+          <form
+            id="checkout-slip-form"
+            onSubmit={handleSubmit}
+            noValidate
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6"
+          >
+            <div className="mb-4 flex items-center gap-2.5">
+              <UploadCloud className="h-4 w-4 text-[var(--accent)]" />
+              <h2 className="font-mono-num text-xs font-bold tracking-[0.08em] text-[var(--text-primary)]">
+                STEP 02 — UPLOAD PAYMENT SLIP
+              </h2>
+            </div>
+
+            {submitError && (
+              <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-[var(--danger)]">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{submitError}</span>
+              </div>
+            )}
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+              hidden
+              onChange={(e) =>
+                handleSelectedFile(e.target.files?.[0] ?? null)
+              }
+            />
+
+            {!file ? (
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => fileInputRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  handleSelectedFile(e.dataTransfer.files?.[0] ?? null);
+                }}
+                className={cn(
+                  "flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors",
+                  isDragging
+                    ? "border-emerald-500 bg-emerald-500/10"
+                    : "border-[var(--border-hover)] bg-[var(--bg-inset)] hover:border-emerald-500"
+                )}
+              >
+                <UploadCloud className="mb-3 h-9 w-9 text-[var(--accent)]" />
+                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                  Drag &amp; drop payment slip here, or click to browse
+                </p>
+                <p className="font-mono-num mt-1 text-[11px] text-[var(--text-muted)]">
+                  JPG, PNG, WEBP, OR PDF · MAX 5 MB
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-xl border-2 border-dashed border-emerald-500/60 bg-[var(--bg-inset)] p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {!previewUrl && (
+                      <FileText className="h-5 w-5 shrink-0 text-[var(--accent)]" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                        {file.name}
+                      </p>
+                      <p className="font-mono-num text-xs text-[var(--text-muted)]">
+                        {(file.size / 1024 / 1024).toFixed(2)} MB
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleClearFile}
+                    disabled={submitting}
+                    aria-label="Remove selected slip"
+                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[var(--danger)] hover:text-[var(--danger)]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {previewUrl && (
+                  <img
+                    src={previewUrl}
+                    alt="Payment slip preview"
+                    className="mt-3 max-h-60 w-full rounded-lg bg-[var(--bg-surface)] object-contain"
+                  />
+                )}
+              </div>
+            )}
+
+            <div className="mt-4">
+              <label
+                htmlFor="bank-ref-note"
+                className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
+              >
+                Bank Reference / Remarks (Optional)
+              </label>
+              <input
+                id="bank-ref-note"
+                type="text"
+                value={bankReferenceNote}
+                onChange={(e) => setBankReferenceNote(e.target.value)}
+                disabled={submitting}
+                placeholder="e.g., Online transfer ref #88421"
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-emerald-500"
+              />
+            </div>
+          </form>
+        </div>
+
+        {/* Right Column: Sticky Digital Receipt Summary */}
+        <div className="lg:sticky lg:top-24 lg:col-span-5">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <span className="font-mono-num text-xs font-bold tracking-[0.08em] text-[var(--text-muted)]">
+                ORDER RECEIPT
+              </span>
+              <span
+                className={cn(
+                  "font-mono-num rounded-md border px-2 py-0.5 text-[11px] font-bold",
+                  isRenewal
+                    ? "border-amber-500/40 bg-amber-500/10 text-[var(--warning)]"
+                    : "border-emerald-500/40 bg-emerald-500/10 text-[var(--accent)]"
+                )}
+              >
+                {isRenewal ? "RENEWAL" : "NEW"}
+              </span>
+            </div>
+
+            <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+              {pkg.name}
+            </h2>
+            <p className="font-mono-num mt-1 text-xs text-[var(--text-muted)]">
+              {pkg.carrier || "Binko"} · {pkg.serverLabel || "SG SERVER"}
+            </p>
+
+            <div className="my-5 space-y-2.5 border-y border-dashed border-[var(--border-subtle)] py-4 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">Data Quota</span>
+                <span className="font-mono-num font-semibold text-[var(--text-primary)]">
+                  {effectiveGbLimit === 0
+                    ? "UNLIMITED"
+                    : `${effectiveGbLimit} GB`}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">Validity</span>
+                <span className="font-mono-num font-semibold text-[var(--text-primary)]">
+                  {effectiveDays} Days
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">Devices</span>
+                <span className="font-mono-num font-semibold text-[var(--text-primary)]">
+                  {pkg.deviceLimit} Devices
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--text-muted)]">Remark Code</span>
+                <span className="font-mono-num font-bold text-[var(--warning)]">
+                  {remarkCode}
+                </span>
+              </div>
+            </div>
+
+            <div className="mb-5 flex items-baseline justify-between">
+              <span className="text-sm font-semibold text-[var(--text-muted)]">
+                Total Payable
+              </span>
+              <span className="font-mono-num text-2xl font-bold text-[var(--accent)]">
+                LKR {pricing.total.toLocaleString("en-US")}
+              </span>
+            </div>
+
+            <button
+              type="submit"
+              form="checkout-slip-form"
+              disabled={submitting || !file}
+              className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-55"
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>
+                {submitting
+                  ? "Uploading & Submitting..."
+                  : "Submit Payment Slip"}
+              </span>
+            </button>
+
+            <p className="mt-3 text-center text-xs text-[var(--text-muted)]">
+              Verification typically completes within 5–30 minutes during active
+              hours.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Lightweight Copy Toast */}
+      {copyToast && (
+        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-emerald-500/40 bg-[var(--bg-surface)] px-4 py-2 text-xs font-semibold text-[var(--accent)] shadow-xl">
+          {copyToast}
+        </div>
+      )}
+    </div>
   );
 }

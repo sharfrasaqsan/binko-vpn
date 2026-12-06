@@ -1,33 +1,23 @@
 "use client";
 
-import { useState } from "react";
-import Alert from "@mui/material/Alert";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import Chip from "@mui/material/Chip";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import Grid from "@mui/material/Grid";
-import IconButton from "@mui/material/IconButton";
-import Stack from "@mui/material/Stack";
-import Switch from "@mui/material/Switch";
-import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
-import AddRoundedIcon from "@mui/icons-material/AddRounded";
-import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
-import EditRoundedIcon from "@mui/icons-material/EditRounded";
-import SaveRoundedIcon from "@mui/icons-material/SaveRounded";
+import { useEffect, useState } from "react";
+import {
+  Building2,
+  Loader2,
+  Package,
+  Pencil,
+  Plus,
+  Save,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   collection,
   deleteDoc,
   doc,
   setDoc,
 } from "firebase/firestore";
+import { cn } from "@/lib/cn";
 import { getFirebaseDb } from "@/lib/firebase/client";
 import type { BankDetails, VpnPackage } from "@/types";
 
@@ -65,6 +55,12 @@ const EMPTY_PKG_FORM: PackageFormState = {
   popular: false,
 };
 
+const inputCls =
+  "w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none";
+
+const labelCls =
+  "mb-1.5 block text-xs font-semibold text-[var(--text-muted)]";
+
 export default function AdminSettingsTab({
   packages,
   initialBankDetails,
@@ -75,6 +71,7 @@ export default function AdminSettingsTab({
   const [pkgForm, setPkgForm] = useState<PackageFormState>(EMPTY_PKG_FORM);
   const [pkgSaving, setPkgSaving] = useState(false);
   const [pkgError, setPkgError] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const [bankForm, setBankForm] = useState<BankDetails>(
     initialBankDetails ?? {
@@ -87,6 +84,17 @@ export default function AdminSettingsTab({
   );
   const [bankSaving, setBankSaving] = useState(false);
   const [bankError, setBankError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!pkgDialogOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !pkgSaving) {
+        setPkgDialogOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [pkgDialogOpen, pkgSaving]);
 
   const openNewPackage = () => {
     setPkgError(null);
@@ -113,6 +121,38 @@ export default function AdminSettingsTab({
       popular: pkg.popular,
     });
     setPkgDialogOpen(true);
+  };
+
+  const handleQuickToggle = async (
+    pkg: VpnPackage,
+    field: "active" | "popular"
+  ) => {
+    if (togglingId) return;
+    setTogglingId(`${pkg.id}-${field}`);
+    try {
+      const db = getFirebaseDb();
+      await setDoc(
+        doc(db, "packages", pkg.id),
+        { [field]: !pkg[field] },
+        { merge: true }
+      );
+      onToast(
+        `${pkg.name} marked as ${
+          field === "active"
+            ? !pkg.active
+              ? "Active"
+              : "Hidden"
+            : !pkg.popular
+            ? "Popular"
+            : "Standard"
+        }.`
+      );
+      await onRefresh();
+    } catch {
+      onToast("Failed to update package flag.");
+    } finally {
+      setTogglingId(null);
+    }
   };
 
   const handleSavePackage = async (e: React.FormEvent) => {
@@ -226,363 +266,451 @@ export default function AdminSettingsTab({
   };
 
   return (
-    <Stack spacing={5}>
-      {/* Packages Manager */}
-      <Box>
-        <Stack
-          direction="row"
-          sx={{
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 2.5,
-          }}
-        >
-          <Typography variant="h5" sx={{ fontWeight: 800 }}>
-            VPN Packages
-          </Typography>
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<AddRoundedIcon />}
+    <div className="space-y-8">
+      {/* Section 1: Packages CRUD */}
+      <section aria-labelledby="packages-heading">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Package className="h-4 w-4 text-[var(--accent)]" />
+            <h2
+              id="packages-heading"
+              className="font-display text-lg font-bold text-[var(--text-primary)]"
+            >
+              VPN Packages
+            </h2>
+          </div>
+          <button
+            type="button"
             onClick={openNewPackage}
+            className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
           >
+            <Plus className="h-3.5 w-3.5" />
             Add Package
-          </Button>
-        </Stack>
+          </button>
+        </div>
 
-        <Grid container spacing={2}>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {packages.map((pkg) => (
-            <Grid key={pkg.id} size={{ xs: 12, md: 4 }}>
-              <Card sx={{ height: "100%" }}>
-                <CardContent sx={{ p: 2.5 }}>
-                  <Stack
-                    direction="row"
-                    sx={{
-                      justifyContent: "space-between",
-                      alignItems: "flex-start",
-                      mb: 1,
-                    }}
-                  >
-                    <Box>
-                      <Typography variant="h6" sx={{ fontWeight: 700 }}>
-                        {pkg.name}
-                      </Typography>
-                      <Typography
-                        variant="subtitle2"
-                        color="primary.main"
-                        sx={{ fontWeight: 800 }}
-                      >
-                        LKR {pkg.priceLkr.toLocaleString("en-US")}
-                      </Typography>
-                    </Box>
-                    <Stack direction="row" spacing={0.5}>
-                      <IconButton
-                        size="small"
-                        aria-label={`Edit ${pkg.name}`}
-                        onClick={() => openEditPackage(pkg)}
-                      >
-                        <EditRoundedIcon fontSize="small" />
-                      </IconButton>
-                      <IconButton
-                        size="small"
-                        color="error"
-                        aria-label={`Delete ${pkg.name}`}
-                        onClick={() => void handleDeletePackage(pkg)}
-                      >
-                        <DeleteOutlineRoundedIcon fontSize="small" />
-                      </IconButton>
-                    </Stack>
-                  </Stack>
+            <div
+              key={pkg.id}
+              className="flex flex-col justify-between rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors hover:border-[var(--border-hover)]"
+            >
+              <div>
+                <div className="mb-2 flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
+                      {pkg.name}
+                    </h3>
+                    <p className="font-mono-num text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                      LKR {pkg.priceLkr.toLocaleString("en-US")}
+                    </p>
+                  </div>
 
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ display: "block", mb: 1.5 }}
-                  >
-                    {pkg.gbLimit === 0 ? "Unlimited" : `${pkg.gbLimit} GB`} •{" "}
-                    {pkg.durationDays} days • {pkg.deviceLimit} devices •
-                    Inbounds: [{(pkg.inboundIds || [1]).join(", ")}]
-                  </Typography>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label={`Edit ${pkg.name}`}
+                      onClick={() => openEditPackage(pkg)}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${pkg.name}`}
+                      onClick={() => void handleDeletePackage(pkg)}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-500/25 bg-red-500/10 text-red-500 transition-colors hover:bg-red-500/20"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
 
-                  <Stack direction="row" spacing={1}>
-                    <Chip
-                      label={pkg.active ? "Active" : "Hidden"}
-                      size="small"
-                      color={pkg.active ? "success" : "default"}
-                    />
-                    {pkg.popular && (
-                      <Chip label="Popular" size="small" color="primary" />
-                    )}
-                  </Stack>
-                </CardContent>
-              </Card>
-            </Grid>
+                <p className="mb-3 font-mono-num text-xs text-[var(--text-muted)]">
+                  {pkg.gbLimit === 0 ? "Unlimited" : `${pkg.gbLimit} GB`} ·{" "}
+                  {pkg.durationDays}d · {pkg.deviceLimit} devices · Inbounds [
+                  {(pkg.inboundIds || [1]).join(", ")}]
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3">
+                <button
+                  type="button"
+                  disabled={Boolean(togglingId)}
+                  onClick={() => void handleQuickToggle(pkg, "active")}
+                  className={cn(
+                    "rounded-full border px-2.5 py-0.5 font-mono-num text-[11px] font-semibold transition-colors",
+                    pkg.active
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-muted)]"
+                  )}
+                >
+                  {pkg.active ? "ACTIVE" : "HIDDEN"}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={Boolean(togglingId)}
+                  onClick={() => void handleQuickToggle(pkg, "popular")}
+                  className={cn(
+                    "rounded-full border px-2.5 py-0.5 font-mono-num text-[11px] font-semibold transition-colors",
+                    pkg.popular
+                      ? "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-muted)]"
+                  )}
+                >
+                  {pkg.popular ? "POPULAR" : "STANDARD"}
+                </button>
+              </div>
+            </div>
           ))}
-        </Grid>
-      </Box>
+        </div>
+      </section>
 
-      {/* Bank Transfer Details */}
-      <Box>
-        <Typography variant="h5" sx={{ fontWeight: 800, mb: 2 }}>
-          Bank Transfer Details
-        </Typography>
+      {/* Section 2: Bank Transfer Details */}
+      <section aria-labelledby="bank-heading">
+        <div className="mb-4 flex items-center gap-2">
+          <Building2 className="h-4 w-4 text-[var(--accent)]" />
+          <h2
+            id="bank-heading"
+            className="font-display text-lg font-bold text-[var(--text-primary)]"
+          >
+            Bank Transfer Details
+          </h2>
+        </div>
 
-        <Card>
-          <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
-            {bankError && (
-              <Alert severity="error" sx={{ mb: 2.5 }}>
-                {bankError}
-              </Alert>
-            )}
+        <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
+          {bankError && (
+            <div className="mb-4 rounded-md border-l-2 border-red-500 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-300">
+              {bankError}
+            </div>
+          )}
 
-            <Box component="form" onSubmit={handleSaveBankDetails} noValidate>
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    label="Bank Name"
-                    fullWidth
-                    required
-                    value={bankForm.bankName}
-                    onChange={(e) =>
-                      setBankForm((prev) => ({
-                        ...prev,
-                        bankName: e.target.value,
-                      }))
-                    }
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    label="Branch"
-                    fullWidth
-                    value={bankForm.branch}
-                    onChange={(e) =>
-                      setBankForm((prev) => ({
-                        ...prev,
-                        branch: e.target.value,
-                      }))
-                    }
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    label="Account Name"
-                    fullWidth
-                    required
-                    value={bankForm.accountName}
-                    onChange={(e) =>
-                      setBankForm((prev) => ({
-                        ...prev,
-                        accountName: e.target.value,
-                      }))
-                    }
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField
-                    label="Account Number"
-                    fullWidth
-                    required
-                    value={bankForm.accountNumber}
-                    onChange={(e) =>
-                      setBankForm((prev) => ({
-                        ...prev,
-                        accountNumber: e.target.value,
-                      }))
-                    }
-                  />
-                </Grid>
-                <Grid size={{ xs: 12 }}>
-                  <TextField
-                    label="Customer Transfer Instructions"
-                    fullWidth
-                    multiline
-                    rows={3}
-                    value={bankForm.instructions}
-                    onChange={(e) =>
-                      setBankForm((prev) => ({
-                        ...prev,
-                        instructions: e.target.value,
-                      }))
-                    }
-                  />
-                </Grid>
-                <Grid size={{ xs: 12 }}>
-                  <Button
-                    type="submit"
-                    variant="contained"
-                    color="primary"
-                    startIcon={<SaveRoundedIcon />}
-                    disabled={bankSaving}
-                  >
-                    {bankSaving ? "Saving..." : "Save Bank Details"}
-                  </Button>
-                </Grid>
-              </Grid>
-            </Box>
-          </CardContent>
-        </Card>
-      </Box>
-
-      {/* Add/Edit Package Dialog */}
-      <Dialog
-        open={pkgDialogOpen}
-        onClose={() => setPkgDialogOpen(false)}
-        maxWidth="sm"
-        fullWidth
-      >
-        <Box component="form" onSubmit={handleSavePackage} noValidate>
-          <DialogTitle sx={{ fontWeight: 700 }}>
-            {pkgForm.id ? "Edit VPN Package" : "Create VPN Package"}
-          </DialogTitle>
-          <DialogContent>
-            {pkgError && (
-              <Alert severity="error" sx={{ mb: 2 }}>
-                {pkgError}
-              </Alert>
-            )}
-
-            <Grid container spacing={2} sx={{ mt: 0.5 }}>
-              <Grid size={{ xs: 12, sm: 8 }}>
-                <TextField
-                  label="Package Name"
-                  fullWidth
+          <form onSubmit={handleSaveBankDetails} noValidate className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="bank-name" className={labelCls}>
+                  Bank Name *
+                </label>
+                <input
+                  id="bank-name"
+                  type="text"
                   required
-                  value={pkgForm.name}
+                  value={bankForm.bankName}
                   onChange={(e) =>
-                    setPkgForm((p) => ({ ...p, name: e.target.value }))
+                    setBankForm((prev) => ({
+                      ...prev,
+                      bankName: e.target.value,
+                    }))
                   }
+                  className={inputCls}
                 />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 4 }}>
-                <TextField
-                  label="Sort Order"
-                  type="number"
-                  fullWidth
-                  value={pkgForm.sortOrder}
+              </div>
+
+              <div>
+                <label htmlFor="bank-branch" className={labelCls}>
+                  Branch
+                </label>
+                <input
+                  id="bank-branch"
+                  type="text"
+                  value={bankForm.branch}
                   onChange={(e) =>
-                    setPkgForm((p) => ({ ...p, sortOrder: e.target.value }))
+                    setBankForm((prev) => ({ ...prev, branch: e.target.value }))
                   }
+                  className={inputCls}
                 />
-              </Grid>
-              <Grid size={{ xs: 12 }}>
-                <TextField
-                  label="Description"
-                  fullWidth
+              </div>
+
+              <div>
+                <label htmlFor="bank-account-name" className={labelCls}>
+                  Account Name *
+                </label>
+                <input
+                  id="bank-account-name"
+                  type="text"
+                  required
+                  value={bankForm.accountName}
+                  onChange={(e) =>
+                    setBankForm((prev) => ({
+                      ...prev,
+                      accountName: e.target.value,
+                    }))
+                  }
+                  className={inputCls}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="bank-account-number" className={labelCls}>
+                  Account Number *
+                </label>
+                <input
+                  id="bank-account-number"
+                  type="text"
+                  required
+                  value={bankForm.accountNumber}
+                  onChange={(e) =>
+                    setBankForm((prev) => ({
+                      ...prev,
+                      accountNumber: e.target.value,
+                    }))
+                  }
+                  className={cn(inputCls, "font-mono-num")}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="bank-instructions" className={labelCls}>
+                Customer Transfer Instructions
+              </label>
+              <textarea
+                id="bank-instructions"
+                rows={3}
+                value={bankForm.instructions}
+                onChange={(e) =>
+                  setBankForm((prev) => ({
+                    ...prev,
+                    instructions: e.target.value,
+                  }))
+                }
+                className={inputCls}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={bankSaving}
+              className="inline-flex items-center gap-2 rounded-md bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {bankSaving ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
+              {bankSaving ? "Saving..." : "Save Bank Details"}
+            </button>
+          </form>
+        </div>
+      </section>
+
+      {/* Add/Edit Package Modal */}
+      {pkgDialogOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pkg-modal-title"
+          onClick={() => !pkgSaving && setPkgDialogOpen(false)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h2
+                id="pkg-modal-title"
+                className="font-display text-lg font-bold text-[var(--text-primary)]"
+              >
+                {pkgForm.id ? "Edit VPN Package" : "Create VPN Package"}
+              </h2>
+              <button
+                type="button"
+                disabled={pkgSaving}
+                onClick={() => setPkgDialogOpen(false)}
+                aria-label="Close package modal"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-inset)] text-[var(--text-muted)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {pkgError && (
+              <div className="mb-4 rounded-md border-l-2 border-red-500 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-600 dark:text-red-300">
+                {pkgError}
+              </div>
+            )}
+
+            <form onSubmit={handleSavePackage} noValidate className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <label htmlFor="pkg-name" className={labelCls}>
+                    Package Name *
+                  </label>
+                  <input
+                    id="pkg-name"
+                    type="text"
+                    required
+                    value={pkgForm.name}
+                    onChange={(e) =>
+                      setPkgForm((p) => ({ ...p, name: e.target.value }))
+                    }
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="pkg-sort" className={labelCls}>
+                    Sort Order
+                  </label>
+                  <input
+                    id="pkg-sort"
+                    type="number"
+                    value={pkgForm.sortOrder}
+                    onChange={(e) =>
+                      setPkgForm((p) => ({ ...p, sortOrder: e.target.value }))
+                    }
+                    className={cn(inputCls, "font-mono-num")}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="pkg-desc" className={labelCls}>
+                  Description
+                </label>
+                <input
+                  id="pkg-desc"
+                  type="text"
                   value={pkgForm.description}
                   onChange={(e) =>
                     setPkgForm((p) => ({ ...p, description: e.target.value }))
                   }
+                  className={inputCls}
                 />
-              </Grid>
-              <Grid size={{ xs: 6, sm: 4 }}>
-                <TextField
-                  label="Price (LKR)"
-                  type="number"
-                  fullWidth
-                  required
-                  value={pkgForm.priceLkr}
-                  onChange={(e) =>
-                    setPkgForm((p) => ({ ...p, priceLkr: e.target.value }))
-                  }
-                />
-              </Grid>
-              <Grid size={{ xs: 6, sm: 4 }}>
-                <TextField
-                  label="GB Limit (0 = Unlim.)"
-                  type="number"
-                  fullWidth
-                  required
-                  value={pkgForm.gbLimit}
-                  onChange={(e) =>
-                    setPkgForm((p) => ({ ...p, gbLimit: e.target.value }))
-                  }
-                />
-              </Grid>
-              <Grid size={{ xs: 6, sm: 4 }}>
-                <TextField
-                  label="Duration (Days)"
-                  type="number"
-                  fullWidth
-                  required
-                  value={pkgForm.durationDays}
-                  onChange={(e) =>
-                    setPkgForm((p) => ({ ...p, durationDays: e.target.value }))
-                  }
-                />
-              </Grid>
-              <Grid size={{ xs: 6, sm: 6 }}>
-                <TextField
-                  label="Device Limit"
-                  type="number"
-                  fullWidth
-                  required
-                  value={pkgForm.deviceLimit}
-                  onChange={(e) =>
-                    setPkgForm((p) => ({ ...p, deviceLimit: e.target.value }))
-                  }
-                />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <TextField
-                  label="3X-UI Inbound IDs (comma-sep)"
-                  fullWidth
-                  value={pkgForm.inboundIds}
-                  onChange={(e) =>
-                    setPkgForm((p) => ({ ...p, inboundIds: e.target.value }))
-                  }
-                />
-              </Grid>
-              <Grid size={{ xs: 12 }}>
-                <Stack direction="row" spacing={3}>
-                  <FormControlLabel
-                    control={
-                      <Switch
-                        checked={pkgForm.active}
-                        onChange={(e) =>
-                          setPkgForm((p) => ({ ...p, active: e.target.checked }))
-                        }
-                      />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label htmlFor="pkg-price" className={labelCls}>
+                    Price (LKR) *
+                  </label>
+                  <input
+                    id="pkg-price"
+                    type="number"
+                    required
+                    value={pkgForm.priceLkr}
+                    onChange={(e) =>
+                      setPkgForm((p) => ({ ...p, priceLkr: e.target.value }))
                     }
-                    label="Active (Visible)"
+                    className={cn(inputCls, "font-mono-num")}
                   />
-                  <FormControlLabel
-                    control={
-                      <Switch
-                        checked={pkgForm.popular}
-                        onChange={(e) =>
-                          setPkgForm((p) => ({
-                            ...p,
-                            popular: e.target.checked,
-                          }))
-                        }
-                      />
+                </div>
+                <div>
+                  <label htmlFor="pkg-gb" className={labelCls}>
+                    GB (0 = Unlim.) *
+                  </label>
+                  <input
+                    id="pkg-gb"
+                    type="number"
+                    required
+                    value={pkgForm.gbLimit}
+                    onChange={(e) =>
+                      setPkgForm((p) => ({ ...p, gbLimit: e.target.value }))
                     }
-                    label="Highlight as Popular"
+                    className={cn(inputCls, "font-mono-num")}
                   />
-                </Stack>
-              </Grid>
-            </Grid>
-          </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 2.5 }}>
-            <Button
-              type="button"
-              color="inherit"
-              onClick={() => setPkgDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="contained"
-              color="primary"
-              disabled={pkgSaving}
-            >
-              {pkgSaving ? "Saving..." : "Save Package"}
-            </Button>
-          </DialogActions>
-        </Box>
-      </Dialog>
-    </Stack>
+                </div>
+                <div>
+                  <label htmlFor="pkg-days" className={labelCls}>
+                    Days *
+                  </label>
+                  <input
+                    id="pkg-days"
+                    type="number"
+                    required
+                    value={pkgForm.durationDays}
+                    onChange={(e) =>
+                      setPkgForm((p) => ({
+                        ...p,
+                        durationDays: e.target.value,
+                      }))
+                    }
+                    className={cn(inputCls, "font-mono-num")}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="pkg-devices" className={labelCls}>
+                    Device Limit *
+                  </label>
+                  <input
+                    id="pkg-devices"
+                    type="number"
+                    required
+                    value={pkgForm.deviceLimit}
+                    onChange={(e) =>
+                      setPkgForm((p) => ({ ...p, deviceLimit: e.target.value }))
+                    }
+                    className={cn(inputCls, "font-mono-num")}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="pkg-inbounds" className={labelCls}>
+                    3X-UI Inbound IDs (comma-sep)
+                  </label>
+                  <input
+                    id="pkg-inbounds"
+                    type="text"
+                    value={pkgForm.inboundIds}
+                    onChange={(e) =>
+                      setPkgForm((p) => ({ ...p, inboundIds: e.target.value }))
+                    }
+                    className={cn(inputCls, "font-mono-num")}
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-6 pt-1">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={pkgForm.active}
+                    onChange={(e) =>
+                      setPkgForm((p) => ({ ...p, active: e.target.checked }))
+                    }
+                    className="h-4 w-4 rounded border-[var(--border-subtle)] accent-emerald-500"
+                  />
+                  Active (Visible)
+                </label>
+
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={pkgForm.popular}
+                    onChange={(e) =>
+                      setPkgForm((p) => ({ ...p, popular: e.target.checked }))
+                    }
+                    className="h-4 w-4 rounded border-[var(--border-subtle)] accent-emerald-500"
+                  />
+                  Highlight as Popular
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-[var(--border-subtle)] pt-4">
+                <button
+                  type="button"
+                  disabled={pkgSaving}
+                  onClick={() => setPkgDialogOpen(false)}
+                  className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={pkgSaving}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-50"
+                >
+                  {pkgSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {pkgSaving ? "Saving..." : "Save Package"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

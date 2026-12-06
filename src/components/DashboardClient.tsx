@@ -1,749 +1,563 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Alert from "@mui/material/Alert";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import Chip from "@mui/material/Chip";
-import Drawer from "@mui/material/Drawer";
-import Grid from "@mui/material/Grid";
-import IconButton from "@mui/material/IconButton";
-import List from "@mui/material/List";
-import ListItem from "@mui/material/ListItem";
-import ListItemButton from "@mui/material/ListItemButton";
-import ListItemIcon from "@mui/material/ListItemIcon";
-import ListItemText from "@mui/material/ListItemText";
-import Skeleton from "@mui/material/Skeleton";
-import Snackbar from "@mui/material/Snackbar";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
-import DashboardRoundedIcon from "@mui/icons-material/DashboardRounded";
-import DevicesRoundedIcon from "@mui/icons-material/DevicesRounded";
-import HelpOutlineRoundedIcon from "@mui/icons-material/HelpOutlineRounded";
-import HourglassTopRoundedIcon from "@mui/icons-material/HourglassTopRounded";
-import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
-import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
-import ReceiptLongRoundedIcon from "@mui/icons-material/ReceiptLongRounded";
-import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
-import ShieldRoundedIcon from "@mui/icons-material/ShieldRounded";
-import StorefrontRoundedIcon from "@mui/icons-material/StorefrontRounded";
-import VerifiedRoundedIcon from "@mui/icons-material/VerifiedRounded";
-import VpnKeyRoundedIcon from "@mui/icons-material/VpnKeyRounded";
 import { collection, getDocs, query, where } from "firebase/firestore";
-import type { EnrichedSubscription } from "@/app/api/subscriptions/me/route";
-import BinkoLogo from "@/components/BinkoLogo";
-import OrdersSection from "@/components/OrdersSection";
+import {
+  Activity,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  LayoutDashboard,
+  MessageCircle,
+  Plus,
+  RefreshCw,
+  Shield,
+  ShieldCheck,
+  Wifi,
+  X,
+} from "lucide-react";
+import { getFirebaseDb } from "@/lib/firebase/client";
+import { cn } from "@/lib/cn";
+import { useAuth } from "@/context/AuthContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import SubscriptionCard from "@/components/SubscriptionCard";
-import { useAuth } from "@/context/AuthContext";
-import { getFirebaseDb } from "@/lib/firebase/client";
+import OrdersSection from "@/components/OrdersSection";
+import type { EnrichedSubscription } from "@/app/api/subscriptions/me/route";
 import type { FirestoreTimestamp, Order } from "@/types";
 
-type DashboardSection = "overview" | "vpns" | "invoices";
-
-function toOrderMillis(value: FirestoreTimestamp | undefined): number {
-  if (typeof value === "number") return value;
-  if (typeof value === "string") return Date.parse(value) || 0;
-  if (value instanceof Date) return value.getTime();
-  if (value && typeof value === "object" && "toDate" in value) {
-    return value.toDate().getTime();
+function toOrderMillis(ts: FirestoreTimestamp | Date | null | undefined): number {
+  if (!ts) return 0;
+  if (typeof ts === "number") return ts;
+  if (typeof ts === "string") return Date.parse(ts) || 0;
+  if (ts instanceof Date) return ts.getTime();
+  if (typeof ts === "object" && "toDate" in ts && typeof ts.toDate === "function") {
+    return ts.toDate().getTime();
+  }
+  if (typeof ts === "object" && "seconds" in ts && typeof ts.seconds === "number") {
+    return ts.seconds * 1000;
   }
   return 0;
 }
 
+type DashboardTab = "overview" | "vpns" | "invoices";
+
 function DashboardInner() {
   const { user, profile, isAdmin, getIdToken } = useAuth();
-  const [section, setSection] = useState<DashboardSection>("overview");
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-
-  const [subscriptions, setSubscriptions] = useState<EnrichedSubscription[]>(
-    []
-  );
+  const [subscriptions, setSubscriptions] = useState<EnrichedSubscription[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
+  const [toast, setToast] = useState<{
+    message: string;
+    type: "success" | "error";
+  } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback(
+    (message: string, type: "success" | "error" = "success") => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+      setToast({ message, type });
+      toastTimerRef.current = setTimeout(() => {
+        setToast(null);
+      }, 3000);
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!user) return;
-    let active = true;
+    let cancelled = false;
 
-    const load = async () => {
+    async function load() {
       try {
         const token = await getIdToken();
-        const db = getFirebaseDb();
+        if (!token) {
+          throw new Error("Authentication token unavailable.");
+        }
 
-        const [subsRes, ordersSnap] = await Promise.all([
+        const db = getFirebaseDb();
+        const [subRes, orderSnap] = await Promise.all([
           fetch("/api/subscriptions/me", {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-            cache: "no-store",
+            headers: { Authorization: `Bearer ${token}` },
           }),
           getDocs(
-            query(collection(db, "orders"), where("userId", "==", user.uid))
+            query(collection(db, "orders"), where("userId", "==", user!.uid))
           ),
         ]);
 
-        if (!active) return;
-
-        if (!subsRes.ok) {
-          throw new Error("Could not fetch subscription details.");
+        if (!subRes.ok) {
+          const body = await subRes.json().catch(() => ({}));
+          throw new Error(body.error || "Failed to load subscriptions.");
         }
 
-        const subsJson = (await subsRes.json()) as {
-          subscriptions?: EnrichedSubscription[];
-        };
-        setSubscriptions(subsJson.subscriptions ?? []);
+        const subData = await subRes.json();
+        const loadedSubs: EnrichedSubscription[] = Array.isArray(
+          subData.subscriptions
+        )
+          ? subData.subscriptions
+          : [];
 
-        const userOrders: Order[] = ordersSnap.docs.map((docSnap) => ({
-          ...(docSnap.data() as Omit<Order, "id">),
-          id: docSnap.id,
+        const loadedOrders: Order[] = orderSnap.docs.map((doc) => ({
+          ...(doc.data() as Omit<Order, "id">),
+          id: doc.id,
         }));
-        userOrders.sort(
+
+        loadedOrders.sort(
           (a, b) => toOrderMillis(b.createdAt) - toOrderMillis(a.createdAt)
         );
-        setOrders(userOrders);
-        setError(null);
-      } catch {
-        if (active) {
+
+        if (!cancelled) {
+          setSubscriptions(loadedSubs);
+          setOrders(loadedOrders);
+          setError(null);
+          setLastSyncedAt(
+            new Date().toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+            })
+          );
+        }
+      } catch (err) {
+        if (!cancelled) {
           setError(
-            "Unable to load your latest subscription data. Please try refreshing."
+            err instanceof Error ? err.message : "Failed to load dashboard."
           );
         }
       } finally {
-        if (active) {
-          setLoadingData(false);
+        if (!cancelled) {
+          setLoading(false);
           setRefreshing(false);
         }
       }
-    };
+    }
 
-    void load();
+    load();
     return () => {
-      active = false;
+      cancelled = true;
     };
   }, [user, getIdToken, refreshKey]);
 
-  const handleManualRefresh = () => {
+  const handleRefresh = () => {
     setRefreshing(true);
-    setError(null);
     setRefreshKey((k) => k + 1);
   };
 
   const handleCopy = async (text: string, label: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setToastMessage(`${label} copied to clipboard`);
+      showToast(`${label} copied to clipboard`, "success");
     } catch {
-      setToastMessage(`Failed to copy ${label}`);
+      showToast(`Failed to copy ${label}`, "error");
     }
   };
 
+  const activeCount = subscriptions.filter((s) => s.status === "active").length;
   const pendingOrders = orders.filter(
     (o) => o.status === "pending" || o.status === "processing"
   );
+  const displayName =
+    profile?.displayName || user?.email?.split("@")[0] || "Operator";
 
-  const sidebarContent = (
-    <Box
-      sx={{
-        p: 2.5,
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-      }}
-    >
-      {/* Portal User Badge */}
-      <Stack
-        direction="row"
-        spacing={1.5}
-        sx={{
-          alignItems: "center",
-          pb: 2.5,
-          mb: 2,
-          borderBottom: "1px solid",
-          borderColor: "divider",
-        }}
-      >
-        <BinkoLogo size={36} />
-        <Box sx={{ minWidth: 0 }}>
-          <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
-            <Typography variant="subtitle1" noWrap sx={{ fontWeight: 800 }}>
-              BINKO
-            </Typography>
-            <VerifiedRoundedIcon sx={{ fontSize: 16, color: "primary.main" }} />
-          </Stack>
-          <Typography variant="caption" color="text.secondary" noWrap>
-            {isAdmin ? "Administrator" : "Member Portal"}
-          </Typography>
-        </Box>
-      </Stack>
-
-      <Typography
-        variant="caption"
-        color="text.secondary"
-        sx={{ fontWeight: 700, letterSpacing: 1, px: 1.5, mb: 0.75 }}
-      >
-        MAIN
-      </Typography>
-
-      <List dense disablePadding sx={{ mb: 3 }}>
-        {[
-          {
-            id: "overview" as const,
-            label: "Dashboard",
-            icon: <DashboardRoundedIcon fontSize="small" />,
-          },
-          {
-            id: "vpns" as const,
-            label: `My VPNs (${subscriptions.length})`,
-            icon: <ShieldRoundedIcon fontSize="small" />,
-          },
-          {
-            id: "invoices" as const,
-            label: `My Orders (${orders.length})`,
-            icon: <ReceiptLongRoundedIcon fontSize="small" />,
-          },
-        ].map((item) => (
-          <ListItem key={item.id} disablePadding sx={{ mb: 0.5 }}>
-            <ListItemButton
-              selected={section === item.id}
-              onClick={() => {
-                setSection(item.id);
-                setMobileNavOpen(false);
-              }}
-              sx={{
-                borderRadius: 2,
-                "&.Mui-selected": {
-                  bgcolor: "rgba(56, 189, 248, 0.14)",
-                  color: "primary.main",
-                },
-              }}
-            >
-              <ListItemIcon sx={{ minWidth: 34, color: "inherit" }}>
-                {item.icon}
-              </ListItemIcon>
-              <ListItemText
-                primary={item.label}
-                slotProps={{
-                  primary: {
-                    sx: {
-                      fontWeight: section === item.id ? 700 : 500,
-                      fontSize: "0.88rem",
-                    },
-                  },
-                }}
-              />
-            </ListItemButton>
-          </ListItem>
-        ))}
-
-        <ListItem disablePadding sx={{ mb: 0.5 }}>
-          <ListItemButton
-            component={Link}
-            href="/pricing"
-            sx={{ borderRadius: 2 }}
-          >
-            <ListItemIcon sx={{ minWidth: 34 }}>
-              <StorefrontRoundedIcon fontSize="small" />
-            </ListItemIcon>
-            <ListItemText
-              primary="Buy VPN / Store"
-              slotProps={{ primary: { sx: { fontSize: "0.88rem" } } }}
-            />
-          </ListItemButton>
-        </ListItem>
-      </List>
-
-      <Typography
-        variant="caption"
-        color="text.secondary"
-        sx={{ fontWeight: 700, letterSpacing: 1, px: 1.5, mb: 0.75 }}
-      >
-        SUPPORT &amp; HELP
-      </Typography>
-
-      <List dense disablePadding>
-        <ListItem disablePadding sx={{ mb: 0.5 }}>
-          <ListItemButton
-            component={Link}
-            href="/guide"
-            sx={{ borderRadius: 2 }}
-          >
-            <ListItemIcon sx={{ minWidth: 34 }}>
-              <DevicesRoundedIcon fontSize="small" />
-            </ListItemIcon>
-            <ListItemText
-              primary="Tutorials & Apps"
-              slotProps={{ primary: { sx: { fontSize: "0.88rem" } } }}
-            />
-          </ListItemButton>
-        </ListItem>
-
-        {isAdmin && (
-          <ListItem disablePadding>
-            <ListItemButton
-              component={Link}
-              href="/admin"
-              sx={{ borderRadius: 2 }}
-            >
-              <ListItemIcon sx={{ minWidth: 34, color: "secondary.main" }}>
-                <VpnKeyRoundedIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText
-                primary="Admin Console"
-                slotProps={{
-                  primary: {
-                    sx: { fontSize: "0.88rem", fontWeight: 700 },
-                  },
-                }}
-              />
-            </ListItemButton>
-          </ListItem>
-        )}
-      </List>
-    </Box>
-  );
+  const showVpns = activeTab === "overview" || activeTab === "vpns";
+  const showInvoices = activeTab === "overview" || activeTab === "invoices";
 
   return (
-    <Box
-      sx={{
-        flex: 1,
-        display: "flex",
-        backgroundImage:
-          "linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px)",
-        backgroundSize: "32px 32px",
-      }}
-    >
-      {/* Desktop Sidebar */}
-      <Box
-        component="aside"
-        sx={{
-          width: 260,
-          flexShrink: 0,
-          display: { xs: "none", md: "block" },
-          borderRight: "1px solid",
-          borderColor: "divider",
-          bgcolor: "background.paper",
-        }}
-      >
-        {sidebarContent}
-      </Box>
+    <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      {/* Compact Operational Header */}
+      <header className="mb-6 flex flex-col gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono-num text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+              <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              {activeCount} Active {activeCount === 1 ? "Plan" : "Plans"}
+            </span>
+            {pendingOrders.length > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-mono-num text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                <Clock className="h-3 w-3" />
+                {pendingOrders.length} Pending{" "}
+                {pendingOrders.length === 1 ? "Order" : "Orders"}
+              </span>
+            )}
+          </div>
 
-      {/* Mobile Sidebar Drawer */}
-      <Drawer
-        anchor="left"
-        open={mobileNavOpen}
-        onClose={() => setMobileNavOpen(false)}
-        slotProps={{
-          paper: {
-            sx: { width: 260, bgcolor: "background.paper" },
-          },
-        }}
-      >
-        {sidebarContent}
-      </Drawer>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+            Welcome back, {displayName}
+          </h1>
+          <p className="mt-0.5 text-sm text-[var(--text-muted)]">
+            Manage your active VPN tunnels, data telemetry, and bank transfer invoices.
+          </p>
+        </div>
 
-      {/* Main Portal Content */}
-      <Box sx={{ flex: 1, minWidth: 0, p: { xs: 2.5, sm: 4, lg: 5 } }}>
-        <Box sx={{ maxWidth: 960, mx: "auto" }}>
-          {/* Top Bar */}
-          <Stack
-            direction="row"
-            spacing={2}
-            sx={{
-              justifyContent: "space-between",
-              alignItems: "center",
-              mb: 4,
-            }}
+        <div className="flex flex-wrap items-center gap-3">
+          {lastSyncedAt && (
+            <span className="font-mono-num text-xs text-[var(--text-muted)]">
+              Last synced {lastSyncedAt}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={refreshing || loading}
+            className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-hover)] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-              <IconButton
-                onClick={() => setMobileNavOpen(true)}
-                aria-label="Open dashboard menu"
-                sx={{
-                  display: { xs: "inline-flex", md: "none" },
-                  border: "1px solid",
-                  borderColor: "divider",
-                  borderRadius: 2,
-                }}
-              >
-                <MenuRoundedIcon fontSize="small" />
-              </IconButton>
-              <Typography variant="h4" sx={{ fontWeight: 800 }}>
-                {section === "overview"
-                  ? "Dashboard"
-                  : section === "vpns"
-                  ? "My VPNs"
-                  : "My Orders"}
-              </Typography>
-            </Stack>
+            <RefreshCw
+              className={cn(
+                "h-3.5 w-3.5 text-[var(--accent)]",
+                (refreshing || loading) && "animate-spin"
+              )}
+            />
+            {refreshing ? "Syncing..." : "Refresh Telemetry"}
+          </button>
+        </div>
+      </header>
 
-            <Button
-              variant="outlined"
-              color="inherit"
-              size="small"
-              startIcon={<RefreshRoundedIcon fontSize="small" />}
-              disabled={loadingData || refreshing}
-              onClick={handleManualRefresh}
+      {/* Mobile Tab Switcher */}
+      <div className="mb-5 grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 lg:hidden">
+        {(
+          [
+            { id: "overview", label: "Overview" },
+            { id: "vpns", label: `My VPNs (${subscriptions.length})` },
+            { id: "invoices", label: `Orders (${orders.length})` },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={cn(
+              "rounded-lg px-3 py-2 text-xs font-semibold transition-colors",
+              activeTab === tab.id
+                ? "bg-emerald-500 text-zinc-950"
+                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Main 2-Column Layout */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[248px_1fr]">
+        {/* Left Sidebar */}
+        <aside className="hidden space-y-4 lg:block">
+          <nav
+            aria-label="Dashboard sections"
+            className="space-y-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2"
+          >
+            <button
+              type="button"
+              onClick={() => setActiveTab("overview")}
+              className={cn(
+                "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors",
+                activeTab === "overview"
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  : "text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+              )}
             >
-              {refreshing ? "Refreshing..." : "Refresh Usage"}
-            </Button>
-          </Stack>
+              <LayoutDashboard className="h-4 w-4" />
+              Overview
+            </button>
 
-          {error && (
-            <Alert severity="error" sx={{ mb: 3 }}>
-              {error}
-            </Alert>
+            <button
+              type="button"
+              onClick={() => setActiveTab("vpns")}
+              className={cn(
+                "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors",
+                activeTab === "vpns"
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  : "text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+              )}
+            >
+              <span className="flex items-center gap-2.5">
+                <Wifi className="h-4 w-4" />
+                My VPNs
+              </span>
+              <span className="font-mono-num text-xs">
+                {subscriptions.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("invoices")}
+              className={cn(
+                "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors",
+                activeTab === "invoices"
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  : "text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+              )}
+            >
+              <span className="flex items-center gap-2.5">
+                <CreditCard className="h-4 w-4" />
+                Invoices & Orders
+              </span>
+              <span className="font-mono-num text-xs">{orders.length}</span>
+            </button>
+
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-amber-600 transition-colors hover:bg-amber-500/10 dark:text-amber-400"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                Admin Console
+              </Link>
+            )}
+          </nav>
+
+          {/* Account Overview Card */}
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <h2 className="mb-3 font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Account Overview
+            </h2>
+            <div className="space-y-2.5 text-xs">
+              <div>
+                <span className="text-[var(--text-muted)]">Email</span>
+                <p className="truncate font-medium text-[var(--text-primary)]">
+                  {user?.email || "—"}
+                </p>
+              </div>
+              <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5">
+                <span className="text-[var(--text-muted)]">Role</span>
+                <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-2 py-0.5 font-mono-num text-[10px] font-semibold uppercase text-[var(--text-primary)]">
+                  {profile?.role || "customer"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Links Card */}
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <h2 className="mb-3 font-mono-num text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Quick Links
+            </h2>
+            <div className="space-y-2 text-xs font-medium">
+              {!isAdmin && (
+                <Link
+                  href="/pricing"
+                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+                >
+                  <Plus className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  Buy New VPN Plan
+                </Link>
+              )}
+              <Link
+                href="/guide"
+                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-[var(--accent)]" />
+                Setup Guide
+              </Link>
+              <a
+                href="https://wa.me/94770000000"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+              >
+                <MessageCircle className="h-3.5 w-3.5 text-[var(--accent)]" />
+                WhatsApp Support
+              </a>
+            </div>
+          </div>
+        </aside>
+
+        {/* Main Content */}
+        <div className="min-w-0 space-y-8">
+          {isAdmin && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
+              <span>
+                <strong>Management Account:</strong> Admin accounts are for
+                management only and cannot purchase VPN plans.
+              </span>
+              <Link
+                href="/admin"
+                className="font-mono-num rounded-md border border-amber-500/40 bg-amber-500/15 px-3 py-1 font-semibold hover:bg-amber-500/25"
+              >
+                Open Admin Console →
+              </Link>
+            </div>
           )}
 
-          {/* Active VPNs or Empty State */}
-          {(section === "overview" || section === "vpns") && (
-            <>
-              {loadingData ? (
-                <Card sx={{ p: 3.5, mb: 4 }}>
-                  <Skeleton variant="text" width="45%" height={36} />
-                  <Skeleton
-                    variant="text"
-                    width="30%"
-                    height={20}
-                    sx={{ mb: 2 }}
-                  />
-                  <Skeleton variant="rounded" height={72} sx={{ mb: 2.5 }} />
-                  <Stack direction="row" spacing={1.5}>
-                    <Skeleton variant="rounded" width={180} height={40} />
-                    <Skeleton variant="rounded" width={140} height={40} />
-                  </Stack>
-                </Card>
-              ) : subscriptions.length > 0 ? (
-                <Stack spacing={3} sx={{ mb: 4 }}>
-                  {subscriptions.map((sub) => (
-                    <SubscriptionCard
-                      key={sub.id}
-                      subscription={sub}
-                      onCopy={handleCopy}
-                    />
-                  ))}
-                </Stack>
-              ) : (
-                <Card
-                  sx={{
-                    p: { xs: 3, sm: 5 },
-                    mb: 4,
-                    textAlign: "center",
-                    borderStyle: "dashed",
-                  }}
+          {error && (
+            <div className="rounded-xl border-l-2 border-red-500 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-300">
+              {error}
+            </div>
+          )}
+
+          {/* Loading Skeletons */}
+          {loading ? (
+            <div className="space-y-4">
+              {[1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5"
                 >
-                  <CardContent>
-                    <Stack spacing={2} sx={{ alignItems: "center" }}>
-                      <Box
-                        sx={{
-                          width: 58,
-                          height: 58,
-                          borderRadius: "50%",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          bgcolor: "rgba(56, 189, 248, 0.12)",
-                          color: "primary.main",
-                        }}
+                  <div className="mb-4 flex items-center justify-between">
+                    <div className="space-y-2">
+                      <div className="h-4 w-24 rounded bg-[var(--bg-inset)]" />
+                      <div className="h-6 w-48 rounded bg-[var(--bg-inset)]" />
+                    </div>
+                    <div className="h-9 w-28 rounded-xl bg-[var(--bg-inset)]" />
+                  </div>
+                  <div className="h-28 rounded-xl bg-[var(--bg-inset)]" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              {/* Subscriptions Section */}
+              {showVpns && (
+                <section aria-labelledby="subscriptions-heading">
+                  <div className="mb-4 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Activity className="h-4 w-4 text-[var(--accent)]" />
+                      <h2
+                        id="subscriptions-heading"
+                        className="font-display text-lg font-bold text-[var(--text-primary)]"
                       >
-                        {pendingOrders.length > 0 ? (
-                          <HourglassTopRoundedIcon fontSize="large" />
-                        ) : (
-                          <ShieldRoundedIcon fontSize="large" />
-                        )}
-                      </Box>
-
-                      {pendingOrders.length > 0 ? (
-                        <>
-                          <Typography variant="h5" sx={{ fontWeight: 800 }}>
-                            Payment Slip Under Verification
-                          </Typography>
-                          <Typography
-                            variant="body2"
-                            color="text.secondary"
-                            sx={{ maxWidth: 460 }}
-                          >
-                            Your order for{" "}
-                            <strong>
-                              {pendingOrders[0].packageSnapshot?.name ||
-                                "your VPN plan"}
-                            </strong>{" "}
-                            (Remark:{" "}
-                            <strong>
-                              {pendingOrders[0].bankReference || "—"}
-                            </strong>
-                            ) is being verified. Your VPN config will appear
-                            here once approved.
-                          </Typography>
-                        </>
-                      ) : (
-                        <>
-                          <Typography variant="h5" sx={{ fontWeight: 800 }}>
-                            No Active VPN Plans
-                          </Typography>
-                          <Typography
-                            variant="body2"
-                            color="text.secondary"
-                            sx={{ maxWidth: 440 }}
-                          >
-                            You don&apos;t have any active subscriptions yet.
-                          </Typography>
-                        </>
-                      )}
-
-                      <Link href="/pricing">
-                        <Button
-                          variant="contained"
-                          color="primary"
-                          size="large"
-                          startIcon={<StorefrontRoundedIcon fontSize="small" />}
-                          endIcon={
-                            <ArrowForwardRoundedIcon fontSize="small" />
-                          }
-                        >
-                          Buy VPN on Binko Store
-                        </Button>
+                        Active VPN Tunnels
+                      </h2>
+                    </div>
+                    {!isAdmin && (
+                      <Link
+                        href="/pricing"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        New Plan
                       </Link>
-                    </Stack>
-                  </CardContent>
-                </Card>
+                    )}
+                  </div>
+
+                  {subscriptions.length === 0 ? (
+                    <div className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center">
+                      <div className="bg-tech-grid pointer-events-none absolute inset-0" />
+                      <div className="relative z-10 mx-auto max-w-md">
+                        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-[var(--accent)]">
+                          <Shield className="h-6 w-6" />
+                        </div>
+                        <h3 className="font-display text-xl font-bold text-[var(--text-primary)]">
+                          No Active VPN Subscriptions
+                        </h3>
+                        <p className="mt-2 text-sm text-[var(--text-muted)]">
+                          Deploy your high-speed Singapore VLESS tunnel in minutes.
+                          Select a package to get started.
+                        </p>
+
+                        {pendingOrders.length > 0 && (
+                          <div className="mt-5 rounded-xl border-l-2 border-amber-500 bg-amber-500/10 p-3.5 text-left text-xs text-amber-800 dark:text-amber-300">
+                            <p className="font-semibold">
+                              Pending Bank Transfer Detected
+                            </p>
+                            <p className="mt-1 opacity-90">
+                              We are reviewing your payment slip for{" "}
+                              <span className="font-semibold">
+                                {pendingOrders[0].packageSnapshot?.name ||
+                                  "your VPN plan"}
+                              </span>
+                              . Your tunnel will activate here automatically once
+                              approved.
+                            </p>
+                          </div>
+                        )}
+
+                        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                          <Link
+                            href="/pricing"
+                            className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+                          >
+                            Browse VPN Plans
+                          </Link>
+                          <Link
+                            href="/guide"
+                            className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-5 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-hover)]"
+                          >
+                            Read Setup Guide
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {subscriptions.map((sub) => (
+                        <SubscriptionCard
+                          key={sub.id}
+                          subscription={sub}
+                          onCopy={handleCopy}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* Orders & Invoices Section */}
+              {showInvoices && (
+                <section aria-labelledby="orders-heading">
+                  <div className="mb-4 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <CreditCard className="h-4 w-4 text-[var(--accent)]" />
+                      <h2
+                        id="orders-heading"
+                        className="font-display text-lg font-bold text-[var(--text-primary)]"
+                      >
+                        Order & Invoice History
+                      </h2>
+                    </div>
+                    <span className="font-mono-num text-xs text-[var(--text-muted)]">
+                      {orders.length} total
+                    </span>
+                  </div>
+                  <OrdersSection orders={orders} />
+                </section>
               )}
             </>
           )}
+        </div>
+      </div>
 
-          {/* Account Overview & Quick Links (matching dashboard layout) */}
-          {section === "overview" && (
-            <Grid container spacing={3} sx={{ mb: 4 }}>
-              <Grid size={{ xs: 12, lg: 8 }}>
-                <Card sx={{ height: "100%" }}>
-                  <CardContent sx={{ p: 3 }}>
-                    <Stack
-                      direction="row"
-                      spacing={1}
-                      sx={{ alignItems: "center", mb: 2.5 }}
-                    >
-                      <PersonOutlineRoundedIcon
-                        color="primary"
-                        fontSize="small"
-                      />
-                      <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                        Account Overview
-                      </Typography>
-                    </Stack>
-
-                    <Grid container spacing={2.5}>
-                      <Grid size={{ xs: 12, sm: 6 }}>
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{ letterSpacing: 0.6 }}
-                        >
-                          FULL NAME
-                        </Typography>
-                        <Typography variant="body1" sx={{ fontWeight: 700 }}>
-                          {profile?.displayName || "Binko Member"}
-                        </Typography>
-                      </Grid>
-                      <Grid size={{ xs: 12, sm: 6 }}>
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{ letterSpacing: 0.6 }}
-                        >
-                          ACCOUNT STATUS
-                        </Typography>
-                        <Box sx={{ mt: 0.25 }}>
-                          <Chip
-                            label={isAdmin ? "Admin" : "Verified Member"}
-                            size="small"
-                            color="primary"
-                            variant="outlined"
-                          />
-                        </Box>
-                      </Grid>
-                      <Grid size={{ xs: 12, sm: 6 }}>
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{ letterSpacing: 0.6 }}
-                        >
-                          EMAIL
-                        </Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                          {user?.email || "—"}
-                        </Typography>
-                      </Grid>
-                      <Grid size={{ xs: 12, sm: 6 }}>
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{ letterSpacing: 0.6 }}
-                        >
-                          WHATSAPP / PHONE
-                        </Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                          {profile?.phone || "—"}
-                        </Typography>
-                      </Grid>
-                    </Grid>
-                  </CardContent>
-                </Card>
-              </Grid>
-
-              <Grid size={{ xs: 12, lg: 4 }}>
-                <Card sx={{ height: "100%" }}>
-                  <CardContent sx={{ p: 3 }}>
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{
-                        fontWeight: 700,
-                        letterSpacing: 1,
-                        display: "block",
-                        mb: 2,
-                      }}
-                    >
-                      QUICK LINKS
-                    </Typography>
-
-                    <Stack spacing={1.25}>
-                      <Button
-                        component={Link}
-                        href="/guide"
-                        color="inherit"
-                        fullWidth
-                        endIcon={<ArrowForwardRoundedIcon fontSize="small" />}
-                        sx={{
-                          justifyContent: "space-between",
-                          px: 1.5,
-                          py: 1,
-                          bgcolor: "background.default",
-                          border: "1px solid",
-                          borderColor: "divider",
-                        }}
-                      >
-                        <Stack
-                          direction="row"
-                          spacing={1}
-                          sx={{ alignItems: "center" }}
-                        >
-                          <DevicesRoundedIcon
-                            fontSize="small"
-                            color="primary"
-                          />
-                          <span>Download VPN Apps</span>
-                        </Stack>
-                      </Button>
-
-                      <Button
-                        component={Link}
-                        href="/pricing"
-                        color="inherit"
-                        fullWidth
-                        endIcon={<ArrowForwardRoundedIcon fontSize="small" />}
-                        sx={{
-                          justifyContent: "space-between",
-                          px: 1.5,
-                          py: 1,
-                          bgcolor: "background.default",
-                          border: "1px solid",
-                          borderColor: "divider",
-                        }}
-                      >
-                        <Stack
-                          direction="row"
-                          spacing={1}
-                          sx={{ alignItems: "center" }}
-                        >
-                          <StorefrontRoundedIcon
-                            fontSize="small"
-                            color="primary"
-                          />
-                          <span>Browse ISP Plans</span>
-                        </Stack>
-                      </Button>
-
-                      <Button
-                        color="inherit"
-                        fullWidth
-                        onClick={() => setSection("invoices")}
-                        endIcon={<ArrowForwardRoundedIcon fontSize="small" />}
-                        sx={{
-                          justifyContent: "space-between",
-                          px: 1.5,
-                          py: 1,
-                          bgcolor: "background.default",
-                          border: "1px solid",
-                          borderColor: "divider",
-                        }}
-                      >
-                        <Stack
-                          direction="row"
-                          spacing={1}
-                          sx={{ alignItems: "center" }}
-                        >
-                          <ReceiptLongRoundedIcon
-                            fontSize="small"
-                            color="primary"
-                          />
-                          <span>My Orders ({orders.length})</span>
-                        </Stack>
-                      </Button>
-
-                      <Button
-                        component={Link}
-                        href="/guide"
-                        color="inherit"
-                        fullWidth
-                        endIcon={<ArrowForwardRoundedIcon fontSize="small" />}
-                        sx={{
-                          justifyContent: "space-between",
-                          px: 1.5,
-                          py: 1,
-                          bgcolor: "background.default",
-                          border: "1px solid",
-                          borderColor: "divider",
-                        }}
-                      >
-                        <Stack
-                          direction="row"
-                          spacing={1}
-                          sx={{ alignItems: "center" }}
-                        >
-                          <HelpOutlineRoundedIcon
-                            fontSize="small"
-                            color="primary"
-                          />
-                          <span>Setup Tutorials</span>
-                        </Stack>
-                      </Button>
-                    </Stack>
-                  </CardContent>
-                </Card>
-              </Grid>
-            </Grid>
+      {/* Auto-dismissing Tailwind Toast */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={cn(
+            "fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium shadow-xl backdrop-blur-md",
+            toast.type === "success"
+              ? "border-emerald-500/40 bg-zinc-950/95 text-emerald-400"
+              : "border-red-500/40 bg-zinc-950/95 text-red-400"
           )}
-
-          {/* Orders & Payments History */}
-          {(section === "overview" || section === "invoices") &&
-            !loadingData && <OrdersSection orders={orders} />}
-        </Box>
-      </Box>
-
-      <Snackbar
-        open={Boolean(toastMessage)}
-        autoHideDuration={2500}
-        onClose={() => setToastMessage(null)}
-        message={toastMessage ?? ""}
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-      />
-    </Box>
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Dismiss notification"
+            className="ml-1 rounded p-0.5 text-zinc-400 hover:text-zinc-200"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

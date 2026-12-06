@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Fast, private VPN service engineered for low-latency speed and zero-log security.",
     start_url: "/",
     display: "standalone",
-    background_color: "#090D16",
-    theme_color: "#090D16",
+    background_color: "#09090B",
+    theme_color: "#09090B",
     orientation: "portrait-primary",
     icons: [
       {

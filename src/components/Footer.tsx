@@ -1,114 +1,130 @@
 import Link from "next/link";
-import Box from "@mui/material/Box";
-import Container from "@mui/material/Container";
-import Divider from "@mui/material/Divider";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
 import BinkoLogo from "@/components/BinkoLogo";
+
+const WHATSAPP_URL = process.env.NEXT_PUBLIC_WHATSAPP_URL?.trim() || "";
+const TELEGRAM_URL = process.env.NEXT_PUBLIC_TELEGRAM_URL?.trim() || "";
 
 export default function Footer() {
   return (
-    <Box
-      component="footer"
-      sx={{
-        mt: "auto",
-        borderTop: "1px solid",
-        borderColor: "divider",
-        bgcolor: "background.default",
-        py: { xs: 5, md: 6 },
-      }}
-    >
-      <Container maxWidth="lg">
-        <Stack
-          direction={{ xs: "column", md: "row" }}
-          spacing={4}
-          sx={{
-            justifyContent: "space-between",
-            alignItems: { xs: "flex-start", md: "center" },
-          }}
-        >
-          <Box sx={{ maxWidth: 380 }}>
-            <Stack direction="row" spacing={1.25} sx={{ alignItems: "center", mb: 1.25 }}>
-              <BinkoLogo size={28} />
-              <Typography
-                variant="h6"
-                sx={{ fontWeight: 800, letterSpacing: "-0.02em" }}
-              >
-                Binko VPN
-              </Typography>
-            </Stack>
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ lineHeight: 1.65 }}
-            >
-              High-speed, zero-log private VPN engineered for low-latency
-              streaming, gaming, and encrypted browsing across all your devices.
-            </Typography>
-          </Box>
+    <footer className="mt-auto border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-12">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
+          {/* Column 1: Brand & Status */}
+          <div className="md:col-span-5">
+            <div className="mb-3">
+              <BinkoLogo size={28} withWordmark showVpnBadge />
+            </div>
+            <p className="mb-5 max-w-sm text-sm leading-relaxed text-[var(--text-muted)]">
+              Unthrottled VLESS + Reality infrastructure engineered for Sri
+              Lankan ISPs with low-latency Singapore routing and strict zero-log
+              privacy.
+            </p>
+            <div className="inline-flex items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5">
+              <span className="pulse-dot" />
+              <span className="font-mono-num text-[11px] font-semibold text-[var(--text-muted)]">
+                SG-REALITY-01 · OPERATIONAL
+              </span>
+            </div>
+          </div>
 
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            spacing={{ xs: 1.5, sm: 3.5 }}
-            sx={{ color: "text.secondary" }}
-          >
-            <Link href="/">
-              <Typography
-                variant="body2"
-                component="span"
-                sx={{ "&:hover": { color: "primary.main" } }}
-              >
-                Home
-              </Typography>
-            </Link>
-            <Link href="/pricing">
-              <Typography
-                variant="body2"
-                component="span"
-                sx={{ "&:hover": { color: "primary.main" } }}
-              >
-                Pricing
-              </Typography>
-            </Link>
-            <Link href="/guide">
-              <Typography
-                variant="body2"
-                component="span"
-                sx={{ "&:hover": { color: "primary.main" } }}
-              >
-                Setup Guide
-              </Typography>
-            </Link>
-            <Link href="/dashboard">
-              <Typography
-                variant="body2"
-                component="span"
-                sx={{ "&:hover": { color: "primary.main" } }}
-              >
-                Dashboard
-              </Typography>
-            </Link>
-          </Stack>
-        </Stack>
+          {/* Column 2: Quick Links */}
+          <div className="md:col-span-3">
+            <p className="font-mono-num mb-4 text-[11px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+              NAVIGATION
+            </p>
+            <ul className="space-y-2.5 text-sm text-[var(--text-muted)]">
+              <li>
+                <Link
+                  href="/"
+                  className="transition-colors hover:text-[var(--accent)]"
+                >
+                  Home
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/pricing"
+                  className="transition-colors hover:text-[var(--accent)]"
+                >
+                  Plans &amp; Pricing
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/guide"
+                  className="transition-colors hover:text-[var(--accent)]"
+                >
+                  Setup Guide
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/dashboard"
+                  className="transition-colors hover:text-[var(--accent)]"
+                >
+                  Member Dashboard
+                </Link>
+              </li>
+            </ul>
+          </div>
 
-        <Divider sx={{ my: 3.5 }} />
+          {/* Column 3: Protocol & Support */}
+          <div className="md:col-span-4">
+            <p className="font-mono-num mb-4 text-[11px] font-bold tracking-[0.08em] text-[var(--text-muted)]">
+              INFRASTRUCTURE &amp; SUPPORT
+            </p>
+            <ul className="space-y-2.5 text-sm text-[var(--text-muted)]">
+              <li>Protocol: VLESS + XTLS-Vision</li>
+              <li>Payments: LKR Bank Transfer</li>
+              {WHATSAPP_URL && (
+                <li>
+                  <a
+                    href={WHATSAPP_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="transition-colors hover:text-[var(--accent)]"
+                  >
+                    WhatsApp Support →
+                  </a>
+                </li>
+              )}
+              {TELEGRAM_URL && (
+                <li>
+                  <a
+                    href={TELEGRAM_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="transition-colors hover:text-[var(--accent)]"
+                  >
+                    Telegram Support →
+                  </a>
+                </li>
+              )}
+              {!WHATSAPP_URL && !TELEGRAM_URL && (
+                <li>
+                  <Link
+                    href="/guide"
+                    className="transition-colors hover:text-[var(--accent)]"
+                  >
+                    Connection Help →
+                  </Link>
+                </li>
+              )}
+            </ul>
+          </div>
+        </div>
 
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={1.5}
-          sx={{
-            justifyContent: "space-between",
-            alignItems: { xs: "flex-start", sm: "center" },
-          }}
-        >
-          <Typography variant="caption" color="text.secondary">
+        <div className="my-8 border-t border-[var(--border-subtle)]" />
+
+        <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+          <p className="text-xs text-[var(--text-muted)]">
             © 2026 Binko (binko.com.lk). All rights reserved.
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            WireGuard &amp; VLESS Reality • Strict Zero-Log Architecture
-          </Typography>
-        </Stack>
-      </Container>
-    </Box>
+          </p>
+          <p className="font-mono-num text-xs text-[var(--text-muted)]">
+            PORT :443 · ZERO-LOG POLICY
+          </p>
+        </div>
+      </div>
+    </footer>
   );
 }

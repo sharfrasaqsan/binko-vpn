@@ -1,12 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
-import Tooltip from "@mui/material/Tooltip";
-import { useColorScheme } from "@mui/material/styles";
-import DarkModeRoundedIcon from "@mui/icons-material/DarkModeRounded";
-import LightModeRoundedIcon from "@mui/icons-material/LightModeRounded";
+import { useTheme } from "next-themes";
+import { Moon, Sun } from "lucide-react";
 
 const emptySubscribe = () => () => {};
 
@@ -16,53 +12,28 @@ export default function ThemeToggle() {
     () => true,
     () => false
   );
-  const { mode, systemMode, setMode } = useColorScheme();
+  const { resolvedTheme, setTheme } = useTheme();
 
-  if (!isClient || !mode) {
+  if (!isClient) {
     return (
-      <Box
-        sx={{
-          width: 38,
-          height: 38,
-          border: "1px solid",
-          borderColor: "divider",
-          borderRadius: 2,
-        }}
+      <div
+        className="h-[38px] w-[38px] rounded-lg border border-[var(--border-subtle)]"
+        aria-hidden="true"
       />
     );
   }
 
-  const resolvedMode = mode === "system" ? systemMode : mode;
-  const isDark = resolvedMode !== "light";
-
-  const handleToggle = () => {
-    setMode(isDark ? "light" : "dark");
-  };
+  const isDark = resolvedTheme !== "light";
 
   return (
-    <Tooltip title={isDark ? "Switch to light mode" : "Switch to dark mode"}>
-      <IconButton
-        onClick={handleToggle}
-        aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-        sx={{
-          color: "text.secondary",
-          border: "1px solid",
-          borderColor: "divider",
-          borderRadius: 2,
-          width: 38,
-          height: 38,
-          "&:hover": {
-            color: "primary.main",
-            borderColor: "primary.main",
-          },
-        }}
-      >
-        {isDark ? (
-          <LightModeRoundedIcon fontSize="small" />
-        ) : (
-          <DarkModeRoundedIcon fontSize="small" />
-        )}
-      </IconButton>
-    </Tooltip>
+    <button
+      type="button"
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+      title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      className="inline-flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-transparent text-[var(--text-muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+    >
+      {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+    </button>
   );
 }

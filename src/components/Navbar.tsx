@@ -1,361 +1,309 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import AppBar from "@mui/material/AppBar";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Container from "@mui/material/Container";
-import Divider from "@mui/material/Divider";
-import Drawer from "@mui/material/Drawer";
-import IconButton from "@mui/material/IconButton";
-import List from "@mui/material/List";
-import ListItem from "@mui/material/ListItem";
-import ListItemButton from "@mui/material/ListItemButton";
-import ListItemText from "@mui/material/ListItemText";
-import Stack from "@mui/material/Stack";
-import Toolbar from "@mui/material/Toolbar";
-import Tooltip from "@mui/material/Tooltip";
-import Typography from "@mui/material/Typography";
-import MenuRoundedIcon from "@mui/icons-material/MenuRounded";
-import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
-import AdminPanelSettingsRoundedIcon from "@mui/icons-material/AdminPanelSettingsRounded";
-import DashboardRoundedIcon from "@mui/icons-material/DashboardRounded";
-import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
-import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
+import {
+  ChevronDown,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Shield,
+  User as UserIcon,
+  X,
+} from "lucide-react";
 import BinkoLogo from "@/components/BinkoLogo";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useAuth } from "@/context/AuthContext";
+import { cn } from "@/lib/cn";
 
-const NAV_LINKS = [
+const PUBLIC_LINKS = [
   { label: "Home", href: "/" },
-  { label: "Pricing", href: "/pricing" },
+  { label: "Plans", href: "/pricing" },
   { label: "Setup Guide", href: "/guide" },
 ];
 
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, loading, isAdmin, logout } = useAuth();
+  const { user, profile, loading, isAdmin, logout } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
-  const toggleDrawer = (open: boolean) => () => {
-    setDrawerOpen(open);
-  };
+  // Close menus on Escape key
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setDrawerOpen(false);
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Close user dropdown on outside click
+  useEffect(() => {
+    const onClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, []);
 
   const handleLogout = async () => {
     setDrawerOpen(false);
+    setMenuOpen(false);
     await logout();
     router.push("/");
   };
 
+  const navLinks = [
+    ...PUBLIC_LINKS,
+    ...(!loading && user ? [{ label: "Dashboard", href: "/dashboard" }] : []),
+    ...(!loading && isAdmin ? [{ label: "Admin", href: "/admin" }] : []),
+  ];
+
+  const firstName =
+    profile?.displayName?.split(" ")[0] ||
+    user?.email?.split("@")[0] ||
+    "Account";
+
   return (
     <>
-      <AppBar
-        position="sticky"
-        elevation={0}
-        sx={{
-          bgcolor: "background.default",
-          borderBottom: "1px solid",
-          borderColor: "divider",
-          backgroundImage: "none",
-          color: "text.primary",
-        }}
-      >
-        <Container maxWidth="lg">
-          <Toolbar
-            disableGutters
-            sx={{
-              minHeight: { xs: 64, md: 72 },
-              justifyContent: "space-between",
-            }}
-          >
-            {/* Brand Logo */}
-            <Box
-              component={Link}
-              href="/"
-              sx={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 1.25,
-                textDecoration: "none",
-              }}
-            >
-              <BinkoLogo size={32} />
-              <Typography
-                variant="h6"
-                component="span"
-                sx={{
-                  fontWeight: 800,
-                  letterSpacing: "-0.03em",
-                  color: "text.primary",
-                  fontSize: "1.25rem",
-                }}
-              >
-                Binko
-              </Typography>
-            </Box>
+      <header className="sticky top-0 z-50 h-[68px] w-full border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 backdrop-blur-md">
+        <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          {/* Left: Logo + Desktop Status Pill */}
+          <div className="flex items-center gap-3.5">
+            <Link href="/" className="inline-flex items-center">
+              <BinkoLogo size={30} withWordmark showVpnBadge />
+            </Link>
 
-            {/* Desktop Navigation */}
-            <Stack
-              direction="row"
-              spacing={1}
-              sx={{ alignItems: "center", display: { xs: "none", md: "flex" } }}
+            <div className="hidden items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 lg:inline-flex">
+              <span className="pulse-dot" />
+              <span className="font-mono-num text-[11px] font-semibold tracking-[0.06em] text-[var(--text-muted)]">
+                SG-NODE ONLINE
+              </span>
+            </div>
+          </div>
+
+          {/* Center: Navigation Links */}
+          <nav
+            aria-label="Primary navigation"
+            className="hidden items-center gap-1 md:flex"
+          >
+            {navLinks.map((item) => {
+              const isActive =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname.startsWith(item.href);
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "rounded-lg border px-3.5 py-1.5 text-sm font-medium transition-colors",
+                    isActive
+                      ? "border-[var(--accent)]/35 bg-[var(--accent)]/10 font-semibold text-[var(--accent)]"
+                      : "border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+                  )}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Right: Theme Toggle + Auth / CTA */}
+          <div className="hidden items-center gap-2.5 md:flex">
+            <ThemeToggle />
+
+            {!loading && user ? (
+              <div ref={menuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen((prev) => !prev)}
+                  aria-expanded={menuOpen}
+                  aria-haspopup="menu"
+                  className="inline-flex h-[38px] cursor-pointer items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-hover)]"
+                >
+                  <UserIcon className="h-4 w-4 text-[var(--accent)]" />
+                  <span>{firstName}</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                </button>
+
+                {menuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-52 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 shadow-xl"
+                  >
+                    <div className="border-b border-[var(--border-subtle)] px-3 py-2">
+                      <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                        {profile?.displayName || firstName}
+                      </p>
+                      <p className="truncate text-[11px] text-[var(--text-muted)]">
+                        {user.email}
+                      </p>
+                    </div>
+
+                    <Link
+                      href="/dashboard"
+                      onClick={() => setMenuOpen(false)}
+                      role="menuitem"
+                      className="mt-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-inset)]"
+                    >
+                      <LayoutDashboard className="h-4 w-4 text-[var(--accent)]" />
+                      <span>Dashboard</span>
+                    </Link>
+
+                    {isAdmin && (
+                      <Link
+                        href="/admin"
+                        onClick={() => setMenuOpen(false)}
+                        role="menuitem"
+                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-inset)]"
+                      >
+                        <Shield className="h-4 w-4 text-[var(--accent)]" />
+                        <span>Admin Console</span>
+                      </Link>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      role="menuitem"
+                      className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-[var(--danger)] transition-colors hover:bg-[var(--bg-inset)]"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="inline-flex h-[38px] items-center rounded-lg px-3.5 text-sm font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+                >
+                  Login
+                </Link>
+                <Link
+                  href="/pricing"
+                  className="inline-flex h-[38px] items-center rounded-lg bg-[var(--accent)] px-4 text-sm font-semibold text-[#041F15] transition-colors hover:bg-[var(--accent-hover)] dark:text-[#041F15] text-white"
+                >
+                  Get VPN
+                </Link>
+              </>
+            )}
+          </div>
+
+          {/* Mobile Controls */}
+          <div className="flex items-center gap-2 md:hidden">
+            <ThemeToggle />
+            <button
+              type="button"
+              aria-label="Open navigation menu"
+              onClick={() => setDrawerOpen(true)}
+              className="inline-flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-primary)] transition-colors hover:border-[var(--border-hover)]"
             >
-              {NAV_LINKS.map((item) => {
+              <Menu className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Slide-Over Drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside className="fixed inset-y-0 right-0 flex w-72 flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+            <div className="flex h-[68px] items-center justify-between border-b border-[var(--border-subtle)] px-5">
+              <BinkoLogo size={28} withWordmark />
+              <button
+                type="button"
+                aria-label="Close navigation menu"
+                onClick={() => setDrawerOpen(false)}
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <nav className="flex-1 space-y-1 p-4">
+              {navLinks.map((item) => {
                 const isActive =
                   item.href === "/"
                     ? pathname === "/"
                     : pathname.startsWith(item.href);
 
                 return (
-                  <Button
+                  <Link
                     key={item.href}
-                    component={Link}
                     href={item.href}
-                    color="inherit"
-                    sx={{
-                      px: 2,
-                      py: 1,
-                      color: isActive ? "primary.main" : "text.secondary",
-                      bgcolor: isActive
-                        ? "rgba(56, 189, 248, 0.08)"
-                        : "transparent",
-                      "&:hover": {
-                        color: "text.primary",
-                        bgcolor: "rgba(148, 163, 184, 0.08)",
-                      },
-                    }}
+                    onClick={() => setDrawerOpen(false)}
+                    className={cn(
+                      "block rounded-lg border px-3.5 py-2.5 text-sm transition-colors",
+                      isActive
+                        ? "border-[var(--accent)]/35 bg-[var(--accent)]/10 font-semibold text-[var(--accent)]"
+                        : "border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-inset)] hover:text-[var(--text-primary)]"
+                    )}
                   >
                     {item.label}
-                  </Button>
+                  </Link>
                 );
               })}
+            </nav>
 
-              <Box
-                sx={{ pl: 1, display: "flex", alignItems: "center", gap: 1 }}
-              >
-                <ThemeToggle />
-
-                {!loading && isAdmin && (
-                  <Button
-                    component={Link}
-                    href="/admin"
-                    variant="outlined"
-                    color="secondary"
-                    startIcon={<AdminPanelSettingsRoundedIcon fontSize="small" />}
-                    sx={{ py: 0.85, px: 1.75 }}
+            <div className="space-y-2.5 border-t border-[var(--border-subtle)] p-4">
+              {!loading && user ? (
+                <>
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setDrawerOpen(false)}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white dark:text-[#041F15]"
                   >
-                    Admin
-                  </Button>
-                )}
-
-                {loading || user ? (
-                  <>
-                    <Button
-                      component={Link}
-                      href="/dashboard"
-                      variant="contained"
-                      color="primary"
-                      startIcon={<DashboardRoundedIcon fontSize="small" />}
-                      sx={{ py: 0.9, px: 2.25 }}
-                    >
-                      Dashboard
-                    </Button>
-                    {!loading && user && (
-                      <Tooltip title="Sign out">
-                        <IconButton
-                          onClick={handleLogout}
-                          aria-label="Sign out"
-                          sx={{
-                            color: "text.secondary",
-                            border: "1px solid",
-                            borderColor: "divider",
-                            borderRadius: 2,
-                            width: 38,
-                            height: 38,
-                          }}
-                        >
-                          <LogoutRoundedIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                    )}
-                  </>
-                ) : (
-                  <Button
-                    component={Link}
+                    <LayoutDashboard className="h-4 w-4" />
+                    Dashboard
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[var(--border-subtle)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-inset)]"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Sign Out
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/pricing"
+                    onClick={() => setDrawerOpen(false)}
+                    className="flex w-full items-center justify-center rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-white dark:text-[#041F15]"
+                  >
+                    Get VPN
+                  </Link>
+                  <Link
                     href="/login"
-                    variant="contained"
-                    color="primary"
-                    startIcon={<LoginRoundedIcon fontSize="small" />}
-                    sx={{ py: 0.9, px: 2.25 }}
+                    onClick={() => setDrawerOpen(false)}
+                    className="flex w-full items-center justify-center rounded-lg border border-[var(--border-subtle)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-inset)]"
                   >
-                    Sign In
-                  </Button>
-                )}
-              </Box>
-            </Stack>
-
-            {/* Mobile Controls */}
-            <Stack
-              direction="row"
-              spacing={1}
-              sx={{
-                alignItems: "center",
-                display: { xs: "flex", md: "none" },
-              }}
-            >
-              <ThemeToggle />
-              <IconButton
-                aria-label="Open navigation menu"
-                onClick={toggleDrawer(true)}
-                sx={{
-                  color: "text.primary",
-                  border: "1px solid",
-                  borderColor: "divider",
-                  borderRadius: 2,
-                  width: 38,
-                  height: 38,
-                }}
-              >
-                <MenuRoundedIcon />
-              </IconButton>
-            </Stack>
-          </Toolbar>
-        </Container>
-      </AppBar>
-
-      {/* Mobile Drawer */}
-      <Drawer
-        anchor="right"
-        open={drawerOpen}
-        onClose={toggleDrawer(false)}
-        slotProps={{
-          paper: {
-            sx: {
-              width: 280,
-              bgcolor: "background.default",
-              borderLeft: "1px solid",
-              borderColor: "divider",
-            },
-          },
-        }}
-      >
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            px: 2.5,
-            py: 2,
-          }}
-        >
-          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-            <BinkoLogo size={30} />
-            <Typography variant="h6" sx={{ fontWeight: 800 }}>
-              Binko
-            </Typography>
-          </Stack>
-          <IconButton
-            aria-label="Close navigation menu"
-            onClick={toggleDrawer(false)}
-            sx={{ color: "text.secondary" }}
-          >
-            <CloseRoundedIcon />
-          </IconButton>
-        </Box>
-
-        <Divider />
-
-        <List sx={{ px: 1.5, py: 2 }}>
-          {NAV_LINKS.map((item) => {
-            const isActive =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
-
-            return (
-              <ListItem key={item.href} disablePadding sx={{ mb: 0.5 }}>
-                <ListItemButton
-                  component={Link}
-                  href={item.href}
-                  onClick={toggleDrawer(false)}
-                  selected={isActive}
-                  sx={{
-                    borderRadius: 2,
-                    "&.Mui-selected": {
-                      bgcolor: "rgba(56, 189, 248, 0.12)",
-                      color: "primary.main",
-                    },
-                  }}
-                >
-                  <ListItemText
-                    primary={item.label}
-                    slotProps={{
-                      primary: { sx: { fontWeight: isActive ? 700 : 500 } },
-                    }}
-                  />
-                </ListItemButton>
-              </ListItem>
-            );
-          })}
-        </List>
-
-        <Stack spacing={1.25} sx={{ px: 2.5, pt: 1 }}>
-          {!loading && isAdmin && (
-            <Button
-              component={Link}
-              href="/admin"
-              variant="outlined"
-              color="secondary"
-              fullWidth
-              startIcon={<AdminPanelSettingsRoundedIcon fontSize="small" />}
-              onClick={toggleDrawer(false)}
-            >
-              Admin Console
-            </Button>
-          )}
-          {loading || user ? (
-            <>
-              <Button
-                component={Link}
-                href="/dashboard"
-                variant="contained"
-                color="primary"
-                fullWidth
-                startIcon={<DashboardRoundedIcon fontSize="small" />}
-                onClick={toggleDrawer(false)}
-              >
-                Dashboard
-              </Button>
-              {!loading && user && (
-                <Button
-                  variant="outlined"
-                  color="inherit"
-                  fullWidth
-                  startIcon={<LogoutRoundedIcon fontSize="small" />}
-                  onClick={handleLogout}
-                >
-                  Sign Out
-                </Button>
+                    Login
+                  </Link>
+                </>
               )}
-            </>
-          ) : (
-            <Button
-              component={Link}
-              href="/login"
-              variant="contained"
-              color="primary"
-              fullWidth
-              startIcon={<LoginRoundedIcon fontSize="small" />}
-              onClick={toggleDrawer(false)}
-            >
-              Sign In
-            </Button>
-          )}
-        </Stack>
-      </Drawer>
+            </div>
+          </aside>
+        </div>
+      )}
     </>
   );
 }

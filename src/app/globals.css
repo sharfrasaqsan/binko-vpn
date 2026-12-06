@@ -1,14 +1,142 @@
-html {
-  scroll-behavior: smooth;
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #fafafa;
+  --bg-surface: #ffffff;
+  --bg-inset: #f4f4f5;
+  --border-subtle: #e4e4e7;
+  --border-hover: #d4d4d8;
+  --text-primary: #09090b;
+  --text-muted: #52525b;
+  --accent: #059669;
+  --accent-hover: #047857;
+  --warning: #d97706;
+  --danger: #dc2626;
 }
 
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
+.dark {
+  --bg-canvas: #09090b;
+  --bg-surface: #111114;
+  --bg-inset: #18181c;
+  --border-subtle: #23232a;
+  --border-hover: #3a3a46;
+  --text-primary: #f4f4f5;
+  --text-muted: #a1a1aa;
+  --accent: #10b981;
+  --accent-hover: #34d399;
+  --warning: #f59e0b;
+  --danger: #ef4444;
 }
 
-a {
-  color: inherit;
-  text-decoration: none;
+@theme inline {
+  --font-display: var(--font-space-grotesk), "Space Grotesk", sans-serif;
+  --font-sans: var(--font-inter), "Inter", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-subtle) transparent;
+  }
+
+  html,
+  body {
+    max-width: 100vw;
+    overflow-x: hidden;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
+/* Minimal dark/light scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Tabular monospace numerals for prices, GB counters, ports, and telemetry */
+.font-mono-num {
+  font-family: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle telemetry dot-matrix background with radial emerald ambient glow */
+.bg-tech-grid {
+  background-image:
+    radial-gradient(ellipse 75% 55% at 50% 0%, rgba(16, 185, 129, 0.09), transparent 70%),
+    radial-gradient(circle, rgba(161, 161, 170, 0.18) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, #000 40%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, #000 40%, transparent 100%);
+}
+
+/* Smooth pausable infinite horizontal marquee */
+@keyframes binko-marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.binko-marquee {
+  overflow: hidden;
+  display: flex;
+  width: 100%;
+}
+
+.binko-marquee-track {
+  display: flex;
+  flex-shrink: 0;
+  width: max-content;
+  animation: binko-marquee-scroll 32s linear infinite;
+}
+
+.binko-marquee:hover .binko-marquee-track {
+  animation-play-state: paused;
+}
+
+/* Subtle live status emerald pulse */
+@keyframes pulse-emerald {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
+  }
+  50% {
+    opacity: 0.75;
+    box-shadow: 0 0 0 5px rgba(16, 185, 129, 0);
+  }
+}
+
+.pulse-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background-color: #10b981;
+  animation: pulse-emerald 2.2s ease-in-out infinite;
 }

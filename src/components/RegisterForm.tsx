@@ -3,22 +3,32 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Alert from "@mui/material/Alert";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import Container from "@mui/material/Container";
-import Divider from "@mui/material/Divider";
-import IconButton from "@mui/material/IconButton";
-import InputAdornment from "@mui/material/InputAdornment";
-import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
-import GoogleIcon from "@mui/icons-material/Google";
-import VisibilityOffRoundedIcon from "@mui/icons-material/VisibilityOffRounded";
-import VisibilityRoundedIcon from "@mui/icons-material/VisibilityRounded";
+import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
+import BinkoLogo from "@/components/BinkoLogo";
 import { getFriendlyAuthError, useAuth } from "@/context/AuthContext";
+
+function GoogleGlyph() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.5 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.04 21.18 7.21 24 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.03C.37 7.5 0 8.99 0 11.68s.37 4.18 1.03 5.5l4-3.14Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.14 15.3 0 12 0 7.21 0 3.04 2.82 1.03 6.18l4 3.14C6.01 6.94 8.76 4.75 12 4.75Z"
+      />
+    </svg>
+  );
+}
 
 export default function RegisterForm() {
   const { user, loading, signUpWithEmail, signInWithGoogle } = useAuth();
@@ -85,163 +95,231 @@ export default function RegisterForm() {
   };
 
   return (
-    <Container
-      maxWidth="xs"
-      sx={{
-        py: { xs: 6, md: 10 },
-        flex: 1,
-        display: "flex",
-        alignItems: "center",
-      }}
-    >
-      <Card sx={{ width: "100%" }}>
-        <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
-          <Stack spacing={1} sx={{ mb: 3, textAlign: "center" }}>
-            <Typography variant="h4" sx={{ fontWeight: 800 }}>
+    <div className="grid flex-1 grid-cols-1 lg:grid-cols-2">
+      {/* Left Brand Panel (Desktop) */}
+      <div className="relative hidden flex-col justify-between overflow-hidden border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] p-12 lg:flex">
+        <div className="bg-tech-grid pointer-events-none absolute inset-0" />
+
+        <div className="relative z-10">
+          <BinkoLogo size={34} withWordmark showVpnBadge />
+        </div>
+
+        <div className="relative z-10 max-w-md space-y-6">
+          <div className="inline-flex items-center gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3 py-1">
+            <span className="pulse-dot" />
+            <span className="font-mono-num text-[11px] font-semibold tracking-[0.06em] text-[var(--text-muted)]">
+              NEW ACCOUNT
+            </span>
+          </div>
+
+          <h2 className="font-display text-4xl font-bold leading-tight tracking-[-0.03em] text-[var(--text-primary)]">
+            Get online with stealth VLESS routing in 60 seconds.
+          </h2>
+
+          <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+            Create your account once to order plans for SLT, Dialog, Hutch,
+            Airtel, or Mobitel and manage all devices from one cockpit.
+          </p>
+
+          <div className="space-y-2.5 pt-2">
+            {[
+              "VLESS + Reality Stealth",
+              "Real-Time GB Telemetry",
+              "Instant QR Provisioning",
+            ].map((spec) => (
+              <div key={spec} className="flex items-center gap-2.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+                <span className="font-mono-num text-xs font-semibold text-[var(--text-primary)]">
+                  {spec}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <p className="font-mono-num relative z-10 text-xs text-[var(--text-muted)]">
+          LKR BANK TRANSFER · NO AUTO-RENEW SURPRISES
+        </p>
+      </div>
+
+      {/* Right Form Panel */}
+      <div className="flex items-center justify-center px-4 py-12 sm:px-6">
+        <div className="w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 sm:p-8">
+          <div className="mb-6 flex justify-center lg:hidden">
+            <BinkoLogo size={30} withWordmark showVpnBadge />
+          </div>
+
+          <div className="mb-6 text-center lg:text-left">
+            <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-[var(--text-primary)]">
               Create Account
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
+            </h1>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">
               Get started with Binko VPN in less than a minute
-            </Typography>
-          </Stack>
+            </p>
+          </div>
 
           {error && (
-            <Alert severity="error" sx={{ mb: 2.5 }}>
-              {error}
-            </Alert>
+            <div className="mb-5 flex items-start gap-2.5 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-[var(--danger)]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
           )}
 
-          <Box component="form" onSubmit={handleSubmit} noValidate>
-            <Stack spacing={2}>
-              <TextField
-                label="Full Name"
-                fullWidth
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <div>
+              <label
+                htmlFor="reg-name"
+                className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
+              >
+                Full Name
+              </label>
+              <input
+                id="reg-name"
+                type="text"
                 required
                 autoComplete="name"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 disabled={submitting}
-                slotProps={{ inputLabel: { shrink: true } }}
+                placeholder="Mohamed Sharfras"
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-emerald-500"
               />
+            </div>
 
-              <TextField
-                label="Email Address"
+            <div>
+              <label
+                htmlFor="reg-email"
+                className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
+              >
+                Email Address
+              </label>
+              <input
+                id="reg-email"
                 type="email"
-                fullWidth
                 required
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={submitting}
-                slotProps={{ inputLabel: { shrink: true } }}
+                placeholder="you@example.com"
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-emerald-500"
               />
+            </div>
 
-              <TextField
-                label="Phone / WhatsApp (Optional)"
+            <div>
+              <label
+                htmlFor="reg-phone"
+                className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
+              >
+                Phone / WhatsApp (Optional)
+              </label>
+              <input
+                id="reg-phone"
                 type="tel"
-                fullWidth
                 autoComplete="tel"
-                placeholder="+94 77 000 0000"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 disabled={submitting}
-                slotProps={{ inputLabel: { shrink: true } }}
+                placeholder="+94 77 000 0000"
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-emerald-500"
               />
+            </div>
 
-              <TextField
-                label="Password"
-                type={showPassword ? "text" : "password"}
-                fullWidth
-                required
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={submitting}
-                slotProps={{
-                  inputLabel: { shrink: true },
-                  input: {
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton
-                          aria-label="Toggle password visibility"
-                          onClick={() => setShowPassword((prev) => !prev)}
-                          edge="end"
-                          size="small"
-                        >
-                          {showPassword ? (
-                            <VisibilityOffRoundedIcon fontSize="small" />
-                          ) : (
-                            <VisibilityRoundedIcon fontSize="small" />
-                          )}
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-              />
+            <div>
+              <label
+                htmlFor="reg-password"
+                className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
+              >
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  id="reg-password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={submitting}
+                  placeholder="Min. 6 characters"
+                  className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] py-2.5 pr-10 pl-3.5 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-emerald-500"
+                />
+                <button
+                  type="button"
+                  aria-label="Toggle password visibility"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute inset-y-0 right-0 inline-flex cursor-pointer items-center px-3 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
 
-              <TextField
-                label="Confirm Password"
+            <div>
+              <label
+                htmlFor="reg-confirm"
+                className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
+              >
+                Confirm Password
+              </label>
+              <input
+                id="reg-confirm"
                 type={showPassword ? "text" : "password"}
-                fullWidth
                 required
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 disabled={submitting}
-                slotProps={{ inputLabel: { shrink: true } }}
+                placeholder="Repeat password"
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none transition-colors focus:border-emerald-500"
               />
+            </div>
 
-              <Button
-                type="submit"
-                variant="contained"
-                color="primary"
-                size="large"
-                fullWidth
-                disabled={submitting}
-                sx={{ mt: 0.5 }}
-              >
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              <span>
                 {submitting ? "Creating account..." : "Create Account"}
-              </Button>
-            </Stack>
-          </Box>
+              </span>
+            </button>
+          </form>
 
-          <Divider sx={{ my: 2.5 }}>
-            <Typography variant="caption" color="text.secondary">
+          <div className="my-5 flex items-center gap-3">
+            <div className="h-px flex-1 bg-[var(--border-subtle)]" />
+            <span className="font-mono-num text-[11px] text-[var(--text-muted)]">
               OR
-            </Typography>
-          </Divider>
+            </span>
+            <div className="h-px flex-1 bg-[var(--border-subtle)]" />
+          </div>
 
-          <Button
-            variant="outlined"
-            color="inherit"
-            size="large"
-            fullWidth
-            startIcon={<GoogleIcon />}
+          <button
+            type="button"
             onClick={handleGoogleSignUp}
             disabled={submitting}
+            className="inline-flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-hover)] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Sign up with Google
-          </Button>
+            <GoogleGlyph />
+            <span>Sign up with Google</span>
+          </button>
 
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ mt: 3, textAlign: "center" }}
-          >
+          <p className="mt-6 text-center text-sm text-[var(--text-muted)]">
             Already have an account?{" "}
-            <Typography
-              component={Link}
+            <Link
               href="/login"
-              variant="body2"
-              color="primary.main"
-              sx={{ fontWeight: 700 }}
+              className="font-semibold text-[var(--accent)] hover:underline"
             >
               Sign in
-            </Typography>
-          </Typography>
-        </CardContent>
-      </Card>
-    </Container>
+            </Link>
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }

@@ -52,8 +52,8 @@ export const CARRIER_META: Record<
 > = {
   SLT: {
     label: "SLT",
-    accent: "#38BDF8",
-    glow: "rgba(56, 189, 248, 0.16)",
+    accent: "#10B981",
+    glow: "rgba(16, 185, 129, 0.16)",
   },
   Airtel: {
     label: "Airtel",

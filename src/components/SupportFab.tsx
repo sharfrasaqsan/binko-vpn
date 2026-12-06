@@ -1,34 +1,43 @@
 "use client";
 
-import { useState } from "react";
-import Box from "@mui/material/Box";
-import Fab from "@mui/material/Fab";
-import ListItemIcon from "@mui/material/ListItemIcon";
-import ListItemText from "@mui/material/ListItemText";
-import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
-import Tooltip from "@mui/material/Tooltip";
-import ChatRoundedIcon from "@mui/icons-material/ChatRounded";
-import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
-import SendRoundedIcon from "@mui/icons-material/SendRounded";
-import WhatsAppIcon from "@mui/icons-material/WhatsApp";
+import { useEffect, useRef, useState } from "react";
+import { MessageCircle, Send, X } from "lucide-react";
 
 const WHATSAPP_URL = process.env.NEXT_PUBLIC_WHATSAPP_URL?.trim() || "";
 const TELEGRAM_URL = process.env.NEXT_PUBLIC_TELEGRAM_URL?.trim() || "";
 
 export default function SupportFab() {
-  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   const hasWhatsApp = Boolean(WHATSAPP_URL);
   const hasTelegram = Boolean(TELEGRAM_URL);
+
+  useEffect(() => {
+    const onClickOutside = (e: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onClickOutside);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onClickOutside);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
 
   if (!hasWhatsApp && !hasTelegram) {
     return null;
   }
 
-  const open = Boolean(anchorEl);
-
-  const handleClick = (event: React.MouseEvent<HTMLElement>) => {
+  const handleClick = () => {
     if (hasWhatsApp && !hasTelegram) {
       window.open(WHATSAPP_URL, "_blank", "noopener,noreferrer");
       return;
@@ -37,98 +46,67 @@ export default function SupportFab() {
       window.open(TELEGRAM_URL, "_blank", "noopener,noreferrer");
       return;
     }
-    setAnchorEl(anchorEl ? null : event.currentTarget);
-  };
-
-  const handleClose = () => {
-    setAnchorEl(null);
+    setOpen((prev) => !prev);
   };
 
   return (
-    <Box
-      sx={{
-        position: "fixed",
-        bottom: 24,
-        right: 24,
-        zIndex: (theme) => theme.zIndex.speedDial,
-      }}
-    >
-      <Tooltip title="Need help? Chat with Binko Support" placement="left">
-        <Fab
-          color="primary"
-          aria-label="Contact support"
-          aria-expanded={open ? "true" : undefined}
-          onClick={handleClick}
-          sx={{
-            background: "linear-gradient(135deg, #38BDF8 0%, #6366F1 100%)",
-            color: "#FFFFFF",
-            boxShadow: "0 10px 28px rgba(56, 189, 248, 0.3)",
-            "&:hover": {
-              background: "linear-gradient(135deg, #7DD3FC 0%, #818CF8 100%)",
-            },
-          }}
-        >
-          {open ? <CloseRoundedIcon /> : <ChatRoundedIcon />}
-        </Fab>
-      </Tooltip>
+    <div ref={containerRef} className="fixed right-6 bottom-6 z-40">
+      {open && (
+        <div className="mb-3 w-56 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 shadow-xl">
+          {hasWhatsApp && (
+            <a
+              href={WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-[var(--bg-inset)]"
+            >
+              <MessageCircle className="h-4 w-4 text-[var(--accent)]" />
+              <div>
+                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                  WhatsApp Support
+                </p>
+                <p className="text-xs text-[var(--text-muted)]">Fast reply</p>
+              </div>
+            </a>
+          )}
+          {hasTelegram && (
+            <a
+              href={TELEGRAM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-[var(--bg-inset)]"
+            >
+              <Send className="h-4 w-4 text-[var(--accent)]" />
+              <div>
+                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                  Telegram Support
+                </p>
+                <p className="text-xs text-[var(--text-muted)]">@binkovpn</p>
+              </div>
+            </a>
+          )}
+        </div>
+      )}
 
-      <Menu
-        anchorEl={anchorEl}
-        open={open}
-        onClose={handleClose}
-        anchorOrigin={{ vertical: "top", horizontal: "right" }}
-        transformOrigin={{ vertical: "bottom", horizontal: "right" }}
-        slotProps={{
-          paper: {
-            sx: {
-              mb: 1.5,
-              minWidth: 210,
-              bgcolor: "background.paper",
-              border: "1px solid",
-              borderColor: "divider",
-              borderRadius: 2.5,
-            },
-          },
-        }}
+      <button
+        type="button"
+        onClick={handleClick}
+        aria-label="Contact support"
+        aria-expanded={open}
+        title="Need help? Chat with Binko Support"
+        className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[var(--accent)] bg-[var(--bg-surface)] px-4 py-2.5 text-[var(--text-primary)] shadow-lg transition-colors hover:bg-[var(--bg-inset)]"
       >
-        {hasWhatsApp && (
-          <MenuItem
-            component="a"
-            href={WHATSAPP_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={handleClose}
-          >
-            <ListItemIcon>
-              <WhatsAppIcon sx={{ color: "#25D366" }} fontSize="small" />
-            </ListItemIcon>
-            <ListItemText
-              primary="WhatsApp Support"
-              secondary="Fast reply"
-              slotProps={{ secondary: { variant: "caption" } }}
-            />
-          </MenuItem>
+        {open ? (
+          <X className="h-4 w-4 text-[var(--accent)]" />
+        ) : (
+          <MessageCircle className="h-4 w-4 text-[var(--accent)]" />
         )}
-
-        {hasTelegram && (
-          <MenuItem
-            component="a"
-            href={TELEGRAM_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={handleClose}
-          >
-            <ListItemIcon>
-              <SendRoundedIcon sx={{ color: "#38BDF8" }} fontSize="small" />
-            </ListItemIcon>
-            <ListItemText
-              primary="Telegram Support"
-              secondary="@binkovpn"
-              slotProps={{ secondary: { variant: "caption" } }}
-            />
-          </MenuItem>
-        )}
-      </Menu>
-    </Box>
+        <span className="font-mono-num text-xs font-bold tracking-[0.04em]">
+          SUPPORT
+        </span>
+      </button>
+    </div>
   );
 }

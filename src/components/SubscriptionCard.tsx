@@ -2,23 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Alert from "@mui/material/Alert";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import Chip from "@mui/material/Chip";
-import Divider from "@mui/material/Divider";
-import Grid from "@mui/material/Grid";
-import LinearProgress from "@mui/material/LinearProgress";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
-import AutorenewRoundedIcon from "@mui/icons-material/AutorenewRounded";
-import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
-import HelpOutlineRoundedIcon from "@mui/icons-material/HelpOutlineRounded";
-import QrCode2RoundedIcon from "@mui/icons-material/QrCode2Rounded";
-import ArrowUpwardRoundedIcon from "@mui/icons-material/ArrowUpwardRounded";
-import ArrowDownwardRoundedIcon from "@mui/icons-material/ArrowDownwardRounded";
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  HelpCircle,
+  QrCode,
+  RefreshCw,
+} from "lucide-react";
+import { cn } from "@/lib/cn";
 import QrCodeModal from "@/components/QrCodeModal";
 import type { EnrichedSubscription } from "@/app/api/subscriptions/me/route";
 import type { FirestoreTimestamp } from "@/types";
@@ -28,72 +21,79 @@ interface SubscriptionCardProps {
   onCopy: (text: string, label: string) => void;
 }
 
+const BYTES_PER_GB = 1024 ** 3;
 const MS_PER_DAY = 86_400_000;
 
 function toMillis(value: FirestoreTimestamp | undefined): number {
   if (typeof value === "number") return value;
   if (typeof value === "string") return Date.parse(value) || 0;
   if (value instanceof Date) return value.getTime();
-  if (value && typeof value === "object" && "toDate" in value) {
+  if (
+    value &&
+    typeof value === "object" &&
+    "toDate" in value &&
+    typeof value.toDate === "function"
+  ) {
     return value.toDate().getTime();
+  }
+  if (
+    value &&
+    typeof value === "object" &&
+    "seconds" in value &&
+    typeof value.seconds === "number"
+  ) {
+    return value.seconds * 1000;
   }
   return 0;
 }
 
-function formatBytesToDisplay(bytes: number): string {
-  if (bytes <= 0) return "0 MB";
-  const gb = bytes / 1024 ** 3;
-  if (gb >= 1) return `${gb.toFixed(2)} GB`;
-  const mb = bytes / 1024 ** 2;
-  return `${mb.toFixed(1)} MB`;
+function formatGb(bytes: number): string {
+  const gb = bytes / BYTES_PER_GB;
+  if (gb < 0.01 && bytes > 0) return "<0.01 GB";
+  return `${gb.toFixed(2)} GB`;
 }
 
-function formatExpiryCountdown(
+function formatExpiry(
   expiryMs: number,
   nowMs: number
-): {
-  daysRemaining: number;
-  countdownText: string;
-  formattedDate: string;
-} {
-  if (expiryMs <= 0) {
+): { label: string; daysRemaining: number; isExpired: boolean; dateStr: string } {
+  if (!expiryMs || expiryMs <= 0) {
     return {
+      label: "No Expiry",
       daysRemaining: 999,
-      countdownText: "No expiry set",
-      formattedDate: "—",
+      isExpired: false,
+      dateStr: "Never",
     };
   }
 
-  const diffMs = expiryMs - nowMs;
-  const daysRemaining = Math.ceil(diffMs / MS_PER_DAY);
-  const formattedDate = new Date(expiryMs).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  const diff = expiryMs - nowMs;
+  const dateStr = new Date(expiryMs).toLocaleDateString();
 
-  if (diffMs <= 0) {
-    const daysAgo = Math.abs(Math.floor(diffMs / MS_PER_DAY));
+  if (diff <= 0) {
     return {
+      label: "Expired",
       daysRemaining: 0,
-      countdownText:
-        daysAgo <= 0 ? "Expired today" : `Expired ${daysAgo} day${daysAgo === 1 ? "" : "s"} ago`,
-      formattedDate,
+      isExpired: true,
+      dateStr,
     };
   }
 
-  if (daysRemaining === 1) {
+  const days = Math.ceil(diff / MS_PER_DAY);
+  if (days <= 1) {
+    const hours = Math.max(1, Math.ceil(diff / 3_600_000));
     return {
+      label: `${hours}h left`,
       daysRemaining: 1,
-      countdownText: "1 day remaining",
-      formattedDate,
+      isExpired: false,
+      dateStr,
     };
   }
 
   return {
-    daysRemaining,
-    countdownText: `${daysRemaining} days remaining`,
-    formattedDate,
+    label: `${days}d left`,
+    daysRemaining: days,
+    isExpired: false,
+    dateStr,
   };
 }
 
@@ -104,320 +104,265 @@ export default function SubscriptionCard({
   const [qrOpen, setQrOpen] = useState(false);
   const [nowMs] = useState(() => Date.now());
 
-  const live = subscription.liveStats;
-  const expiryMs =
-    live?.expiryTime && live.expiryTime > 0
-      ? live.expiryTime
-      : toMillis(subscription.expiresAt);
-
-  const { daysRemaining, countdownText, formattedDate } =
-    formatExpiryCountdown(expiryMs, nowMs);
-
-  const isDisabled =
-    subscription.status === "disabled" || (live ? !live.enabled : false);
-  const isExpired =
-    subscription.status === "expired" ||
-    (live ? live.isExpired : expiryMs > 0 && expiryMs < nowMs);
+  const live = subscription.liveStatsAvailable ? subscription.liveStats : null;
 
   const totalGB = live ? live.totalGB : subscription.gbLimit;
   const usedGB = live ? live.usedGB : 0;
-  const remainingGB =
-    live && totalGB > 0
-      ? live.remainingGB
-      : totalGB > 0
-      ? Math.max(0, totalGB - usedGB)
-      : null;
-  const usagePercent =
-    live && totalGB > 0
-      ? live.usagePercent
-      : totalGB > 0
-      ? Math.min(100, (usedGB / totalGB) * 100)
-      : 0;
+  const isUnlimited = totalGB === 0;
 
-  const isExhausted = totalGB > 0 && remainingGB !== null && remainingGB <= 0;
-  const isExpiringSoon = !isExpired && !isDisabled && daysRemaining <= 3;
-  const isRunningLow =
-    !isExpired &&
-    !isDisabled &&
-    !isExhausted &&
-    (usagePercent >= 80 || daysRemaining <= 3);
+  const usagePercent = isUnlimited
+    ? 0
+    : live
+    ? Math.min(100, Math.max(0, live.usagePercent))
+    : 0;
 
-  let statusLabel = "Active";
-  let statusColor: "success" | "warning" | "error" | "default" = "success";
+  const expiryMs =
+    live && live.expiryTime > 0
+      ? live.expiryTime
+      : toMillis(subscription.expiresAt);
+  const expiry = formatExpiry(expiryMs, nowMs);
 
-  if (isDisabled) {
-    statusLabel = "Disabled";
-    statusColor = "default";
-  } else if (isExpired) {
-    statusLabel = "Expired";
-    statusColor = "error";
-  } else if (isExpiringSoon) {
-    statusLabel = "Expiring Soon";
-    statusColor = "warning";
-  }
+  const isDisabled =
+    subscription.status !== "active" || (live !== null && !live.enabled);
+  const isDataExhausted = !isUnlimited && usagePercent >= 100;
+  const isCritical = isDisabled || expiry.isExpired || isDataExhausted;
+  const isHighUsage = !isUnlimited && usagePercent >= 80 && !isDataExhausted;
+  const isExpiringSoon = !expiry.isExpired && expiry.daysRemaining <= 3;
 
   const renewHref = `/pricing?renew=${encodeURIComponent(subscription.id)}`;
 
+  const progressColor =
+    usagePercent >= 95
+      ? "bg-red-500"
+      : usagePercent >= 80
+      ? "bg-amber-500"
+      : "bg-emerald-500";
+
   return (
     <>
-      <Card
-        sx={{
-          borderColor:
-            isExpired || isExhausted
-              ? "rgba(239, 68, 68, 0.4)"
-              : isRunningLow
-              ? "rgba(245, 158, 11, 0.45)"
-              : "rgba(56, 189, 248, 0.25)",
-        }}
-      >
-        <CardContent sx={{ p: { xs: 2.5, sm: 3.5 } }}>
-          {/* Header Row */}
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            spacing={1.5}
-            sx={{
-              justifyContent: "space-between",
-              alignItems: { xs: "flex-start", sm: "center" },
-              mb: 2.5,
-            }}
+      <article className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 transition-colors hover:border-[var(--border-hover)]">
+        {/* Card Header */}
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="mb-1.5 flex flex-wrap items-center gap-2">
+              {isCritical ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-0.5 font-mono-num text-[11px] font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
+                  <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+                  {expiry.isExpired
+                    ? "EXPIRED"
+                    : isDataExhausted
+                    ? "DATA DEPLETED"
+                    : "SUSPENDED"}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono-num text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  ACTIVE
+                </span>
+              )}
+
+              {live ? (
+                <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-2 py-0.5 font-mono-num text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                  Live Telemetry
+                </span>
+              ) : (
+                <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono-num text-[10px] font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                  Cached
+                </span>
+              )}
+            </div>
+
+            <h3 className="font-display text-lg font-bold text-[var(--text-primary)] sm:text-xl">
+              {subscription.packageName}
+            </h3>
+            <p className="mt-0.5 font-mono-num text-xs text-[var(--text-muted)]">
+              Client: {subscription.xuiClientEmail}
+            </p>
+          </div>
+
+          <Link
+            href={renewHref}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-emerald-500/40 hover:text-[var(--accent)]"
           >
-            <Box>
-              <Typography variant="h5" sx={{ fontWeight: 800 }}>
-                {subscription.packageName}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                Client ID: {subscription.xuiClientEmail}
-              </Typography>
-            </Box>
+            <RefreshCw className="h-3.5 w-3.5" />
+            Renew Plan
+          </Link>
+        </div>
 
-            <Chip label={statusLabel} color={statusColor} size="small" />
-          </Stack>
+        {/* Smart Warning / Error Banners */}
+        {isCritical && (
+          <div className="mb-4 flex items-start gap-2.5 rounded-xl border-l-2 border-red-500 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-700 dark:text-red-300">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+            <div>
+              <p className="font-semibold">
+                {expiry.isExpired
+                  ? "This subscription has expired."
+                  : isDataExhausted
+                  ? "Your monthly data quota has been reached."
+                  : "This subscription is currently inactive."}
+              </p>
+              <p className="mt-0.5 text-red-600/90 dark:text-red-300/80">
+                Renew now to restore high-speed VPN connectivity immediately.
+              </p>
+            </div>
+          </div>
+        )}
 
-          {/* Smart Warning Banners */}
-          {(isExpired || isExhausted) && (
-            <Alert
-              severity="error"
-              sx={{ mb: 2.5 }}
-              action={
-                <Link href={renewHref}>
-                  <Button color="inherit" size="small" sx={{ fontWeight: 700 }}>
-                    Renew Now
-                  </Button>
-                </Link>
-              }
+        {!isCritical && (isHighUsage || isExpiringSoon) && (
+          <div className="mb-4 flex items-start gap-2.5 rounded-xl border-l-2 border-amber-500 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+            <div>
+              <p className="font-semibold">
+                {isHighUsage
+                  ? `Data usage at ${usagePercent.toFixed(1)}%`
+                  : `Expiring soon (${expiry.label})`}
+              </p>
+              <p className="mt-0.5 opacity-90">
+                Renew early to keep your existing subscription URL without interruption.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {!subscription.liveStatsAvailable && (
+          <div className="mb-4 rounded-xl border-l-2 border-amber-500 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-700 dark:text-amber-300">
+            Live node telemetry is temporarily unavailable; displaying cached plan details.
+          </div>
+        )}
+
+        {/* Hero Telemetry Panel */}
+        <div className="mb-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-4">
+          <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Data Consumption
+              </span>
+              <div className="mt-0.5 flex items-baseline gap-2">
+                <span className="font-mono-num text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                  {live ? `${usedGB.toFixed(2)} GB` : "—"}
+                </span>
+                <span className="font-mono-num text-xs text-[var(--text-muted)]">
+                  / {isUnlimited ? "Unlimited" : `${totalGB} GB`}
+                </span>
+              </div>
+            </div>
+
+            <span
+              className={cn(
+                "font-mono-num text-sm font-bold",
+                isUnlimited
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : usagePercent >= 95
+                  ? "text-red-600 dark:text-red-400"
+                  : usagePercent >= 80
+                  ? "text-amber-600 dark:text-amber-400"
+                  : "text-emerald-600 dark:text-emerald-400"
+              )}
             >
-              {isExpired
-                ? "Your VPN subscription has expired. Renew now to restore access."
-                : "Your data allowance is exhausted. Renew now to top up your quota."}
-            </Alert>
-          )}
+              {isUnlimited ? "UNLIMITED" : `${usagePercent.toFixed(1)}%`}
+            </span>
+          </div>
 
-          {isRunningLow && (
-            <Alert
-              severity="warning"
-              sx={{ mb: 2.5 }}
-              action={
-                <Link href={renewHref}>
-                  <Button color="inherit" size="small" sx={{ fontWeight: 700 }}>
-                    Renew
-                  </Button>
-                </Link>
+          {/* Progress Bar */}
+          <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+            <div
+              className={cn(
+                "h-full rounded-full transition-all duration-500",
+                isUnlimited ? "w-full bg-emerald-500/70" : progressColor
+              )}
+              style={
+                isUnlimited
+                  ? undefined
+                  : { width: `${Math.min(100, Math.max(2, usagePercent))}%` }
               }
-            >
-              Running low — Renew now to avoid interruption.
-            </Alert>
-          )}
+            />
+          </div>
 
-          {!subscription.liveStatsAvailable && (
-            <Alert severity="info" sx={{ mb: 2.5 }}>
-              Live usage stats are temporarily unavailable. Showing cached plan
-              details.
-            </Alert>
-          )}
+          {/* 3-Column Telemetry Footer */}
+          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[var(--border-subtle)] pt-3">
+            <div>
+              <div className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+                <ArrowDown className="h-3 w-3 text-emerald-500" />
+                <span>Download</span>
+              </div>
+              <p className="mt-0.5 font-mono-num text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
+                {live ? formatGb(live.downBytes) : "—"}
+              </p>
+            </div>
 
-          {/* Usage & Expiry Grid */}
-          <Grid container spacing={3} sx={{ mb: 3 }}>
-            <Grid size={{ xs: 12, md: 7 }}>
-              <Stack
-                direction="row"
-                sx={{
-                  justifyContent: "space-between",
-                  alignItems: "baseline",
-                  mb: 1,
-                }}
+            <div>
+              <div className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+                <ArrowUp className="h-3 w-3 text-amber-500" />
+                <span>Upload</span>
+              </div>
+              <p className="mt-0.5 font-mono-num text-xs font-semibold text-[var(--text-primary)] sm:text-sm">
+                {live ? formatGb(live.upBytes) : "—"}
+              </p>
+            </div>
+
+            <div>
+              <div className="text-[11px] text-[var(--text-muted)]">
+                Expires In
+              </div>
+              <p
+                className={cn(
+                  "mt-0.5 font-mono-num text-xs font-semibold sm:text-sm",
+                  expiry.isExpired
+                    ? "text-red-600 dark:text-red-400"
+                    : expiry.daysRemaining <= 3
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-[var(--text-primary)]"
+                )}
+                title={expiry.dateStr}
               >
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  Data Usage
-                </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                  {totalGB === 0
-                    ? `${usedGB} GB / Unlimited`
-                    : `${usedGB} GB / ${totalGB} GB`}
-                </Typography>
-              </Stack>
+                {expiry.label}
+              </p>
+            </div>
+          </div>
+        </div>
 
-              <LinearProgress
-                variant="determinate"
-                value={totalGB === 0 ? 15 : usagePercent}
-                color={
-                  isExhausted
-                    ? "error"
-                    : usagePercent >= 80
-                    ? "warning"
-                    : "primary"
-                }
-                sx={{
-                  height: 10,
-                  borderRadius: 5,
-                  bgcolor: "rgba(148, 163, 184, 0.14)",
-                }}
-              />
-
-              <Stack
-                direction="row"
-                spacing={2}
-                sx={{
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  mt: 1.25,
-                  flexWrap: "wrap",
-                }}
-              >
-                <Stack direction="row" spacing={2}>
-                  <Stack
-                    direction="row"
-                    spacing={0.5}
-                    sx={{ alignItems: "center" }}
-                  >
-                    <ArrowUpwardRoundedIcon
-                      sx={{ fontSize: 15, color: "primary.main" }}
-                    />
-                    <Typography variant="caption" color="text.secondary">
-                      Up: {formatBytesToDisplay(live?.upBytes ?? 0)}
-                    </Typography>
-                  </Stack>
-                  <Stack
-                    direction="row"
-                    spacing={0.5}
-                    sx={{ alignItems: "center" }}
-                  >
-                    <ArrowDownwardRoundedIcon
-                      sx={{ fontSize: 15, color: "secondary.light" }}
-                    />
-                    <Typography variant="caption" color="text.secondary">
-                      Down: {formatBytesToDisplay(live?.downBytes ?? 0)}
-                    </Typography>
-                  </Stack>
-                </Stack>
-
-                <Typography variant="caption" color="text.secondary">
-                  {totalGB === 0
-                    ? "Unlimited remaining"
-                    : `${remainingGB ?? 0} GB remaining`}
-                </Typography>
-              </Stack>
-            </Grid>
-
-            <Grid size={{ xs: 12, md: 5 }}>
-              <Box
-                sx={{
-                  p: 2,
-                  borderRadius: 2.5,
-                  bgcolor: "background.default",
-                  border: "1px solid",
-                  borderColor: "divider",
-                  height: "100%",
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "center",
-                }}
-              >
-                <Typography variant="caption" color="text.secondary">
-                  Subscription Expiry
-                </Typography>
-                <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 0.25 }}>
-                  {countdownText}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Expires on {formattedDate}
-                </Typography>
-              </Box>
-            </Grid>
-          </Grid>
-
-          <Divider sx={{ mb: 2.5 }} />
-
-          {/* Easy Connection Tools */}
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            spacing={1.5}
-            sx={{ flexWrap: "wrap" }}
+        {/* Connection Action Dock */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <button
+            type="button"
+            disabled={!subscription.subscriptionUrl}
+            onClick={() =>
+              onCopy(subscription.subscriptionUrl, "Subscription Link")
+            }
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3.5 py-2.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Button
-              variant="contained"
-              color="primary"
-              startIcon={<ContentCopyRoundedIcon fontSize="small" />}
-              disabled={!subscription.subscriptionUrl}
-              onClick={() =>
-                onCopy(subscription.subscriptionUrl, "Subscription link")
-              }
-            >
-              Copy Subscription Link
-            </Button>
+            <Copy className="h-3.5 w-3.5" />
+            Copy Subscription Link
+          </button>
 
-            <Button
-              variant="outlined"
-              color="inherit"
-              startIcon={<ContentCopyRoundedIcon fontSize="small" />}
-              disabled={!subscription.vlessLink}
-              onClick={() => onCopy(subscription.vlessLink, "VLESS link")}
-            >
-              Copy VLESS Link
-            </Button>
+          <button
+            type="button"
+            onClick={() => setQrOpen(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3.5 py-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-hover)]"
+          >
+            <QrCode className="h-3.5 w-3.5 text-[var(--accent)]" />
+            Show QR Code
+          </button>
 
-            <Button
-              variant="outlined"
-              color="primary"
-              startIcon={<QrCode2RoundedIcon fontSize="small" />}
-              disabled={
-                !subscription.subscriptionUrl && !subscription.vlessLink
-              }
-              onClick={() => setQrOpen(true)}
-            >
-              Show QR Code
-            </Button>
+          <button
+            type="button"
+            disabled={!subscription.vlessLink}
+            onClick={() => onCopy(subscription.vlessLink, "Direct VLESS Link")}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-3.5 py-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            Copy VLESS
+          </button>
 
-            <Link href={renewHref}>
-              <Button
-                variant="outlined"
-                color="secondary"
-                startIcon={<AutorenewRoundedIcon fontSize="small" />}
-                fullWidth
-              >
-                Renew Plan
-              </Button>
-            </Link>
-          </Stack>
-
-          <Box sx={{ mt: 2 }}>
-            <Typography
-              component={Link}
-              href="/guide"
-              variant="caption"
-              color="primary.main"
-              sx={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 0.5,
-                "&:hover": { textDecoration: "underline" },
-              }}
-            >
-              <HelpOutlineRoundedIcon sx={{ fontSize: 15 }} />
-              Need help connecting? View Setup Guide
-            </Typography>
-          </Box>
-        </CardContent>
-      </Card>
+          <Link
+            href="/guide"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-transparent px-3.5 py-2.5 text-xs font-semibold text-[var(--text-muted)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            Setup Guide →
+          </Link>
+        </div>
+      </article>
 
       <QrCodeModal
         open={qrOpen}

@@ -1,32 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Alert from "@mui/material/Alert";
-import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import Container from "@mui/material/Container";
-import Grid from "@mui/material/Grid";
-import Skeleton from "@mui/material/Skeleton";
-import Snackbar from "@mui/material/Snackbar";
-import Stack from "@mui/material/Stack";
-import Tab from "@mui/material/Tab";
-import Tabs from "@mui/material/Tabs";
-import Typography from "@mui/material/Typography";
-import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
+import {
+  Activity,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  DollarSign,
+  RefreshCw,
+  Settings,
+  ShieldCheck,
+  Users,
+  Wifi,
+  X,
+} from "lucide-react";
 import AdminOrdersTab from "@/components/AdminOrdersTab";
 import AdminRoute from "@/components/AdminRoute";
 import AdminSettingsTab from "@/components/AdminSettingsTab";
 import AdminSubscriptionsTab from "@/components/AdminSubscriptionsTab";
 import { useAuth } from "@/context/AuthContext";
+import { cn } from "@/lib/cn";
 import { getFirebaseDb } from "@/lib/firebase/client";
 import type {
   BankDetails,
   FirestoreTimestamp,
   Order,
   Subscription,
+  UserProfile,
   VpnPackage,
 } from "@/types";
 
@@ -42,17 +43,38 @@ function toMillis(value: FirestoreTimestamp | undefined): number {
 
 function AdminInner() {
   const { isAdmin, getIdToken } = useAuth();
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState<0 | 1 | 2>(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [packages, setPackages] = useState<VpnPackage[]>([]);
   const [bankDetails, setBankDetails] = useState<BankDetails | null>(null);
+  const [usersCount, setUsersCount] = useState<number>(0);
+  const [userEmailMap, setUserEmailMap] = useState<Record<string, string>>({});
+
+  const showToast = useCallback((message: string) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    setToast(message);
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+    }, 3200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -61,12 +83,14 @@ function AdminInner() {
     const loadAll = async () => {
       try {
         const db = getFirebaseDb();
-        const [ordersSnap, subsSnap, pkgsSnap, bankSnap] = await Promise.all([
-          getDocs(collection(db, "orders")),
-          getDocs(collection(db, "subscriptions")),
-          getDocs(collection(db, "packages")),
-          getDoc(doc(db, "settings", "bankDetails")),
-        ]);
+        const [ordersSnap, subsSnap, pkgsSnap, bankSnap, usersSnap] =
+          await Promise.all([
+            getDocs(collection(db, "orders")),
+            getDocs(collection(db, "subscriptions")),
+            getDocs(collection(db, "packages")),
+            getDoc(doc(db, "settings", "bankDetails")),
+            getDocs(collection(db, "users")),
+          ]);
 
         if (!active) return;
 
@@ -92,12 +116,27 @@ function AdminInner() {
         }));
         loadedPkgs.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
+        const emailMap: Record<string, string> = {};
+        for (const uDoc of usersSnap.docs) {
+          const data = uDoc.data() as Partial<UserProfile>;
+          if (data.email) {
+            emailMap[uDoc.id] = data.email;
+          }
+        }
+        for (const ord of loadedOrders) {
+          if (ord.userId && ord.userEmail && !emailMap[ord.userId]) {
+            emailMap[ord.userId] = ord.userEmail;
+          }
+        }
+
         setOrders(loadedOrders);
         setSubscriptions(loadedSubs);
         setPackages(loadedPkgs);
         setBankDetails(
           bankSnap.exists() ? (bankSnap.data() as BankDetails) : null
         );
+        setUsersCount(usersSnap.size);
+        setUserEmailMap(emailMap);
         setError(null);
       } catch {
         if (active) {
@@ -122,130 +161,222 @@ function AdminInner() {
     setRefreshKey((k) => k + 1);
   };
 
-  const pendingCount = orders.filter((o) => o.status === "pending").length;
-  const activeSubsCount = subscriptions.filter(
-    (s) => s.status === "active"
-  ).length;
+  const pendingCount = useMemo(
+    () => orders.filter((o) => o.status === "pending").length,
+    [orders]
+  );
+  const activeSubsCount = useMemo(
+    () => subscriptions.filter((s) => s.status === "active").length,
+    [subscriptions]
+  );
+  const totalApprovedRevenue = useMemo(
+    () =>
+      orders
+        .filter((o) => o.status === "approved")
+        .reduce((sum, o) => sum + (Number(o.amountLkr) || 0), 0),
+    [orders]
+  );
 
   return (
-    <Container maxWidth="lg" sx={{ py: { xs: 5, md: 7 }, flex: 1 }}>
-      {/* Header */}
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        spacing={2}
-        sx={{
-          justifyContent: "space-between",
-          alignItems: { xs: "flex-start", sm: "center" },
-          mb: 4,
-        }}
-      >
-        <Box>
-          <Typography
-            variant="overline"
-            sx={{ color: "primary.main", fontWeight: 700, letterSpacing: 1.5 }}
-          >
-            ADMINISTRATION
-          </Typography>
-          <Typography variant="h3" sx={{ fontSize: { xs: "1.8rem", md: "2.3rem" } }}>
-            Binko Admin Console
-          </Typography>
-        </Box>
+    <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      {/* Compact Operational Header */}
+      <header className="mb-6 flex flex-col gap-4 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="mb-1.5 flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-[var(--accent)]" />
+            <span className="font-mono-num text-[11px] font-semibold uppercase tracking-widest text-[var(--accent)]">
+              BINKO // ADMIN CONSOLE
+            </span>
+          </div>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+            Operations & Telemetry Control
+          </h1>
+        </div>
 
-        <Button
-          variant="outlined"
-          color="inherit"
-          startIcon={<RefreshRoundedIcon fontSize="small" />}
+        <button
+          type="button"
           disabled={loading || refreshing}
           onClick={() => void handleRefresh()}
+          className="inline-flex items-center justify-center gap-2 self-start rounded-md border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-hover)] disabled:cursor-not-allowed disabled:opacity-60 sm:self-auto"
         >
+          <RefreshCw
+            className={cn(
+              "h-3.5 w-3.5 text-[var(--accent)]",
+              (refreshing || loading) && "animate-spin"
+            )}
+          />
           {refreshing ? "Refreshing..." : "Refresh Data"}
-        </Button>
-      </Stack>
+        </button>
+      </header>
 
-      {/* Summary Cards */}
-      <Grid container spacing={2} sx={{ mb: 4 }}>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Card>
-            <CardContent sx={{ py: 2.5 }}>
-              <Typography variant="caption" color="text.secondary">
-                Pending Orders
-              </Typography>
-              <Typography
-                variant="h4"
-                color={pendingCount > 0 ? "warning.main" : "text.primary"}
-                sx={{ fontWeight: 800 }}
-              >
-                {loading ? "—" : pendingCount}
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Card>
-            <CardContent sx={{ py: 2.5 }}>
-              <Typography variant="caption" color="text.secondary">
-                Active Subscriptions
-              </Typography>
-              <Typography
-                variant="h4"
-                color="primary.main"
-                sx={{ fontWeight: 800 }}
-              >
-                {loading ? "—" : activeSubsCount}
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <Card>
-            <CardContent sx={{ py: 2.5 }}>
-              <Typography variant="caption" color="text.secondary">
-                VPN Packages
-              </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800 }}>
-                {loading ? "—" : packages.length}
-              </Typography>
-            </CardContent>
-          </Card>
-        </Grid>
-      </Grid>
+      {/* 4-Column KPI Telemetry Strip */}
+      <section
+        aria-label="Admin KPIs"
+        className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <div
+          className={cn(
+            "rounded-md border bg-[var(--bg-surface)] p-4 transition-colors",
+            pendingCount > 0
+              ? "border-amber-500/40 bg-amber-500/5"
+              : "border-[var(--border-subtle)]"
+          )}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-[var(--text-muted)]">
+              Pending Approvals
+            </span>
+            <Clock
+              className={cn(
+                "h-4 w-4",
+                pendingCount > 0
+                  ? "text-amber-500"
+                  : "text-[var(--text-muted)]"
+              )}
+            />
+          </div>
+          <p
+            className={cn(
+              "mt-2 font-mono-num text-2xl font-bold tracking-tight",
+              pendingCount > 0
+                ? "text-amber-600 dark:text-amber-400"
+                : "text-[var(--text-primary)]"
+            )}
+          >
+            {loading ? "—" : pendingCount}
+          </p>
+        </div>
+
+        <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-[var(--text-muted)]">
+              Active Subscriptions
+            </span>
+            <Activity className="h-4 w-4 text-[var(--accent)]" />
+          </div>
+          <p className="mt-2 font-mono-num text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+            {loading ? "—" : activeSubsCount}
+          </p>
+        </div>
+
+        <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-[var(--text-muted)]">
+              Total Users
+            </span>
+            <Users className="h-4 w-4 text-[var(--text-muted)]" />
+          </div>
+          <p className="mt-2 font-mono-num text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+            {loading ? "—" : usersCount}
+          </p>
+        </div>
+
+        <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-[var(--text-muted)]">
+              Total Approved Revenue
+            </span>
+            <DollarSign className="h-4 w-4 text-[var(--accent)]" />
+          </div>
+          <p className="mt-2 font-mono-num text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+            {loading
+              ? "—"
+              : `LKR ${totalApprovedRevenue.toLocaleString("en-US")}`}
+          </p>
+        </div>
+      </section>
 
       {error && (
-        <Alert severity="error" sx={{ mb: 3 }}>
+        <div className="mb-5 rounded-md border-l-2 border-red-500 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-300">
           {error}
-        </Alert>
+        </div>
       )}
 
-      {/* Navigation Tabs */}
-      <Box sx={{ borderBottom: "1px solid", borderColor: "divider", mb: 3 }}>
-        <Tabs
-          value={tab}
-          onChange={(_, val: number) => setTab(val)}
-          textColor="primary"
-          indicatorColor="primary"
-          variant="scrollable"
-          scrollButtons="auto"
+      {/* Segmented Tab Bar */}
+      <div
+        role="tablist"
+        aria-label="Admin sections"
+        className="mb-6 flex flex-wrap gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 0}
+          onClick={() => setTab(0)}
+          className={cn(
+            "inline-flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-xs font-semibold transition-colors sm:flex-none",
+            tab === 0
+              ? "bg-emerald-500 text-zinc-950"
+              : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          )}
         >
-          <Tab
-            label={`Orders Queue${pendingCount > 0 ? ` (${pendingCount})` : ""}`}
-            sx={{ textTransform: "none", fontWeight: 700 }}
-          />
-          <Tab
-            label={`Subscriptions (${subscriptions.length})`}
-            sx={{ textTransform: "none", fontWeight: 700 }}
-          />
-          <Tab
-            label="Packages & Bank Details"
-            sx={{ textTransform: "none", fontWeight: 700 }}
-          />
-        </Tabs>
-      </Box>
+          <CreditCard className="h-3.5 w-3.5" />
+          <span>Orders</span>
+          {pendingCount > 0 && (
+            <span
+              className={cn(
+                "rounded-full px-2 py-0.5 font-mono-num text-[10px] font-bold",
+                tab === 0
+                  ? "bg-zinc-950/20 text-zinc-950"
+                  : "border border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400"
+              )}
+            >
+              {pendingCount}
+            </span>
+          )}
+        </button>
 
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 1}
+          onClick={() => setTab(1)}
+          className={cn(
+            "inline-flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-xs font-semibold transition-colors sm:flex-none",
+            tab === 1
+              ? "bg-emerald-500 text-zinc-950"
+              : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          )}
+        >
+          <Wifi className="h-3.5 w-3.5" />
+          <span>Subscriptions</span>
+          <span
+            className={cn(
+              "font-mono-num text-[11px]",
+              tab === 1 ? "text-zinc-950/80" : "text-[var(--text-muted)]"
+            )}
+          >
+            ({subscriptions.length})
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 2}
+          onClick={() => setTab(2)}
+          className={cn(
+            "inline-flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-xs font-semibold transition-colors sm:flex-none",
+            tab === 2
+              ? "bg-emerald-500 text-zinc-950"
+              : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          )}
+        >
+          <Settings className="h-3.5 w-3.5" />
+          <span>Packages & Bank Settings</span>
+        </button>
+      </div>
+
+      {/* Tab Content */}
       {loading ? (
-        <Stack spacing={2}>
-          <Skeleton variant="rounded" height={100} />
-          <Skeleton variant="rounded" height={100} />
-        </Stack>
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="h-24 animate-pulse rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+            />
+          ))}
+        </div>
       ) : (
         <>
           {tab === 0 && (
@@ -253,15 +384,16 @@ function AdminInner() {
               orders={orders}
               getIdToken={getIdToken}
               onRefresh={handleRefresh}
-              onToast={(msg) => setToast(msg)}
+              onToast={showToast}
             />
           )}
           {tab === 1 && (
             <AdminSubscriptionsTab
               subscriptions={subscriptions}
+              userEmailMap={userEmailMap}
               getIdToken={getIdToken}
               onRefresh={handleRefresh}
-              onToast={(msg) => setToast(msg)}
+              onToast={showToast}
             />
           )}
           {tab === 2 && (
@@ -269,20 +401,32 @@ function AdminInner() {
               packages={packages}
               initialBankDetails={bankDetails}
               onRefresh={handleRefresh}
-              onToast={(msg) => setToast(msg)}
+              onToast={showToast}
             />
           )}
         </>
       )}
 
-      <Snackbar
-        open={Boolean(toast)}
-        autoHideDuration={3000}
-        onClose={() => setToast(null)}
-        message={toast ?? ""}
-        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
-      />
-    </Container>
+      {/* Auto-dismissing Tailwind Toast */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-md border border-emerald-500/40 bg-zinc-950/95 px-4 py-3 text-sm font-medium text-emerald-400 shadow-xl backdrop-blur-md"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{toast}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Dismiss notification"
+            className="ml-1 rounded p-0.5 text-zinc-400 hover:text-zinc-200"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

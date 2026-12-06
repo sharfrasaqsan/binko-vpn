@@ -55,6 +55,7 @@ service cloud.firestore {
       allow read: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
 
       allow create: if isSignedIn() &&
+        !isAdmin() &&
         request.resource.data.userId == request.auth.uid &&
         request.resource.data.status == 'pending' &&
         request.resource.data.amountLkr is number &&

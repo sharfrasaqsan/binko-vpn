@@ -2,9 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import Box from "@mui/material/Box";
-import CircularProgress from "@mui/material/CircularProgress";
-import Typography from "@mui/material/Typography";
+import { Loader2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 interface ProtectedRouteProps {
@@ -25,22 +23,12 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   if (loading || !user) {
     return (
-      <Box
-        sx={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          minHeight: "55vh",
-          gap: 2,
-        }}
-      >
-        <CircularProgress color="primary" size={36} />
-        <Typography variant="body2" color="text.secondary">
-          Verifying your session...
-        </Typography>
-      </Box>
+      <div className="flex min-h-[55vh] flex-1 flex-col items-center justify-center gap-3 px-4">
+        <Loader2 className="h-8 w-8 animate-spin text-[var(--accent)]" />
+        <p className="font-mono-num text-xs tracking-[0.06em] text-[var(--text-muted)]">
+          VERIFYING SESSION...
+        </p>
+      </div>
     );
   }
 
